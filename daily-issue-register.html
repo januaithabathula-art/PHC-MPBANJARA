@@ -33,9 +33,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
  <div class="card np">
   <div class="row"><div><label class="muted">Date</label><input type="date" id="idate"></div>
    <button class="b s" onclick="openScan()">📷 Scan</button></div>
+  <input id="ipat" placeholder="Patient name / OP No. (optional)" style="margin-bottom:8px">
   <input id="isearch" placeholder="Search drug name / code, or scan with USB scanner + Enter" autocomplete="off">
+  <div class="muted" style="margin-top:4px">Tap a drug, enter quantity – it is added to this patient's list. Add 3–4 drugs, then Save all.</div>
   <div id="ires"></div>
  </div>
+ <div class="card np" id="cartcard" style="display:none"><h3>Medicines for this patient</h3><div id="cart"></div>
+  <div class="row"><button class="b o" onclick="clearCart()">Clear</button><button class="b g" onclick="saveCart()">✔ Save all</button></div></div>
  <div class="card"><h3>Issued on <span id="ilabel"></span></h3><div id="ilist"></div></div>
 </section>
 <!-- STOCK -->
@@ -53,11 +57,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
 <!-- REPORTS -->
 <section class="tab" id="t-rep">
  <div class="card np"><div class="row">
-  <select id="rtype"><option value="d">Daily report</option><option value="m">Monthly report</option></select>
+  <select id="rtype"><option value="d">Daily (drug-wise)</option><option value="m">Monthly (drug-wise)</option><option value="r">Date range (drug-wise)</option></select>
   <input type="date" id="rdate"><input type="month" id="rmonth" style="display:none"></div>
-  <div class="row"><button class="b" onclick="window.print()">🖨️ Print</button><button class="b g" onclick="csv()">⬇ Excel (CSV)</button></div></div>
- <div class="card"><div class="pt"><b>PHC Daily Patient Issue Register</b></div><h3 id="rtitle"></h3><div id="rtab"></div></div>
+  <div class="row" id="rrange" style="display:none"><input type="date" id="rfrom"><input type="date" id="rto"></div>
+  <div class="row"><button class="b" onclick="window.print()">🖨️ Print</button><button class="b g" onclick="csv()">⬇ Excel (CSV)</button></div>
+  <div class="muted">Tap a drug row to see its day-wise issue.</div></div>
+ <div class="card"><div class="pt"><b>PHC Drug-wise Expenditure Report</b></div><h3 id="rtitle"></h3><div id="rtab"></div></div>
 </section>
+<div class="modal" id="dm"><div class="box"><h3 id="dname"></h3><div id="dtab"></div><button class="b o" style="margin-top:8px;width:100%" onclick="closeM('dm')">Close</button></div></div>
 <!-- SETTINGS -->
 <section class="tab" id="t-set">
  <div class="card"><h3>Low-stock limit</h3><div class="row"><input type="number" id="lowv" min="0"><button class="b s" onclick="saveLow()">Save</button></div>
@@ -107,10 +114,12 @@ function init(){
 }
 function adj(id,q){ // change stock by q
  if(useFB)root.child('stock/'+id).transaction(c=>(c||0)+q);else S.stock[id]=stk(id)+q}
-function addIssue(date,id,q){
- const k='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),rec={id,q,t:Date.now()};
- if(useFB)root.child('issues/'+date+'/'+k).set(rec);else{(S.issues[date]=S.issues[date]||{})[k]=rec}
- adj(id,-q);if(!useFB)saveLocal()}
+function addIssues(date,pat,lines){
+ const g='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),t=Date.now();
+ lines.forEach((l,n)=>{const k='i'+(t+n).toString(36)+Math.random().toString(36).slice(2,4),rec={id:l.id,q:l.q,t:t+n,g:g};if(pat)rec.p=pat;
+  if(useFB)root.child('issues/'+date+'/'+k).set(rec);else{(S.issues[date]=S.issues[date]||{})[k]=rec}
+  adj(l.id,-l.q)});
+ if(!useFB)saveLocal()}
 function delIssue(date,k){const r=S.issues[date][k];
  if(useFB)root.child('issues/'+date+'/'+k).remove();else delete S.issues[date][k];
  adj(r.id,r.q);if(!useFB)saveLocal()}
@@ -133,24 +142,33 @@ function stClass(id){return stk(id)<=LOW()?'low':'ok'}
 function resList(arr,fn){return arr.length?arr.map(d=>`<div class="item" onclick="${fn}('${d.id}')"><div>${esc(d.name)}<br><small>${d.code} · ${d.form} · ${d.type}</small></div><div class="q ${stClass(d.id)}">${stk(d.id)}</div></div>`).join(''):'<div class="muted" style="padding:8px">No drug found</div>'}
 
 /* ---------- issue ---------- */
-let qMode=null,qDrug=null;
-function pickIssue(id){qMode='issue';qDrug=id;openQ('Issue to patients',id)}
+let qMode=null,qDrug=null,cart=[];
+function pickIssue(id){qMode='issue';qDrug=id;openQ('Add to patient list',id)}
 function pickRecv(id){qMode='recv';qDrug=id;openQ('Receive / add stock',id)}
 function openQ(title,id){const d=D[id];$('qname').textContent=d.name;$('qinfo').textContent=title+' · Stock now: '+stk(id);
  $('qextra').innerHTML=qMode==='recv'?'<input id="qb" placeholder="Batch no. (optional)" style="margin-top:8px"><input id="qe" type="date" style="margin-top:8px"><div class="muted">Expiry date (optional)</div>':'';
  $('qty').value='';$('qm').classList.add('on');setTimeout(()=>$('qty').focus(),50)}
 $('qok').onclick=()=>{const q=Math.floor(+$('qty').value);if(!(q>0)){alert('Enter quantity');return}
- if(qMode==='issue'){if(q>stk(qDrug)&&!confirm('Quantity is more than stock ('+stk(qDrug)+'). Save anyway?'))return;addIssue($('idate').value,qDrug,q)}
- else addReceipt(qDrug,q,($('qb')||{}).value||'',($('qe')||{}).value||'',today());
- closeM('qm');if(qMode==='issue'){$('isearch').value='';$('ires').innerHTML='';$('isearch').focus()}else{$('rsearch').value='';$('rres').innerHTML=''}};
+ if(qMode==='issue'){const ex=cart.find(c=>c.id===qDrug);if(ex)ex.q+=q;else cart.push({id:qDrug,q});renderCart();
+  closeM('qm');$('isearch').value='';$('ires').innerHTML='';$('isearch').focus()}
+ else{addReceipt(qDrug,q,($('qb')||{}).value||'',($('qe')||{}).value||'',today());closeM('qm');$('rsearch').value='';$('rres').innerHTML=''}};
 $('qty').addEventListener('keydown',e=>{if(e.key==='Enter')$('qok').click()});
+function renderCart(){$('cartcard').style.display=cart.length?'':'none';
+ $('cart').innerHTML=cart.map((c,i)=>`<div class="item" style="cursor:default"><div>${esc(D[c.id].name)}<br><small>Stock ${stk(c.id)}</small></div><div class="q">${c.q} <button class="b r" style="padding:3px 8px" onclick="cart.splice(${i},1);renderCart()">✕</button></div></div>`).join('')}
+function clearCart(){cart=[];renderCart()}
+function saveCart(){if(!cart.length)return;const over=cart.filter(c=>c.q>stk(c.id));
+ if(over.length&&!confirm('Stock is less than the quantity for: '+over.map(c=>D[c.id].name).join(', ')+'. Save anyway?'))return;
+ addIssues($('idate').value,$('ipat').value.trim(),cart);cart=[];$('ipat').value='';renderCart();$('isearch').focus()}
 $('isearch').addEventListener('input',e=>$('ires').innerHTML=resList(find(e.target.value),'pickIssue'));
 $('isearch').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value.trim();if(/^[\w\-]{5,}$/.test(v)&&/\d/.test(v)&&!find(v).length)handleCode(v)}});
 $('rsearch').addEventListener('input',e=>$('rres').innerHTML=resList(find(e.target.value),'pickRecv'));
 $('idate').value=today();$('idate').onchange=renderIssue;
 function renderIssue(){const d=$('idate').value,o=S.issues[d]||{};$('ilabel').textContent=d;
- const ks=Object.keys(o).sort((a,b)=>o[b].t-o[a].t);
- $('ilist').innerHTML=ks.length?ks.map(k=>{const r=o[k],x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}</div><div class="q">${r.q} <button class="b r" style="padding:3px 8px" onclick="if(confirm('Delete this entry? Stock will be restored.'))delIssue('${d}','${k}')">✕</button></div></div>`}).join(''):'<div class="muted">Nothing issued yet for this date.</div>'}
+ const grp={};Object.keys(o).forEach(k=>{const r=o[k],g=r.g||k;(grp[g]=grp[g]||{p:r.p||'',t:r.t||0,items:[]}).items.push([k,r])});
+ const gs=Object.keys(grp).sort((a,b)=>grp[b].t-grp[a].t);
+ $('ilist').innerHTML=gs.length?gs.map(g=>{const G=grp[g];return `<div style="border:1px solid #dde;border-radius:6px;margin-bottom:8px;padding:6px"><div class="row" style="margin:0 0 4px"><b>${esc(G.p||'Patient')}</b><button class="b o s np" style="padding:3px 8px" onclick="slip('${d}','${g}')">🖨 Slip</button></div>`+G.items.map(([k,r])=>{const x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}</div><div class="q">${r.q} <button class="b r" style="padding:3px 8px" onclick="if(confirm('Delete this entry? Stock will be restored.'))delIssue('${d}','${k}')">✕</button></div></div>`}).join('')+'</div>'}).join(''):'<div class="muted">Nothing issued yet for this date.</div>'}
+function slip(d,g){const o=S.issues[d]||{};const it=Object.keys(o).filter(k=>(o[k].g||k)===g).map(k=>o[k]);if(!it.length)return;
+ const w=window.open('','_blank');w.document.write(`<html><body style="font-family:Arial;padding:16px"><h3 style="text-align:center">Medicine Issue Slip</h3><p>Date: ${d}<br>Patient: ${esc(it[0].p||'')}</p><table border="1" cellpadding="5" style="border-collapse:collapse;width:100%"><tr><th>#</th><th>Drug</th><th>Qty</th></tr>${it.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(D[r.id]?D[r.id].name:r.id)}</td><td>${r.q}</td></tr>`).join('')}</table></body></html>`);w.document.close();w.print()}
 
 /* ---------- barcode ---------- */
 let pendCode=null;
@@ -182,22 +200,26 @@ function renderRecv(){const ks=Object.keys(S.receipts).sort((a,b)=>S.receipts[b]
  $('rlist').innerHTML=ks.length?ks.map(k=>{const r=S.receipts[k],x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}<br><small>${r.date}${r.batch?' · Batch '+esc(r.batch):''}${r.exp?' · Exp '+r.exp:''}</small></div><div class="q ok">+${r.q}</div></div>`}).join(''):'<div class="muted">No receipts yet.</div>'}
 
 /* ---------- reports ---------- */
-$('rdate').value=today();$('rmonth').value=today().slice(0,7);
-$('rtype').onchange=()=>{const m=$('rtype').value==='m';$('rdate').style.display=m?'none':'';$('rmonth').style.display=m?'':'none';renderRep()};
-$('rdate').onchange=$('rmonth').onchange=renderRep;
-let repRows=[];
-function renderRep(){const m=$('rtype').value==='m',key=m?$('rmonth').value:$('rdate').value,tot={};
- Object.keys(S.issues).filter(d=>m?d.startsWith(key):d===key).forEach(d=>Object.values(S.issues[d]).forEach(r=>tot[r.id]=(tot[r.id]||0)+r.q));
- repRows=Object.keys(tot).map(id=>[D[id]?D[id].code:id,D[id]?D[id].name:id,tot[id],stk(id)]).sort((a,b)=>a[1].localeCompare(b[1]));
- $('rtitle').textContent=(m?'Monthly expenditure – ':'Daily expenditure – ')+key;
+$('rdate').value=today();$('rmonth').value=today().slice(0,7);$('rfrom').value=today().slice(0,8)+'01';$('rto').value=today();
+$('rtype').onchange=()=>{const t=$('rtype').value;$('rdate').style.display=t==='d'?'':'none';$('rmonth').style.display=t==='m'?'':'none';$('rrange').style.display=t==='r'?'':'none';renderRep()};
+['rdate','rmonth','rfrom','rto'].forEach(i=>$(i).onchange=renderRep);
+let repRows=[],repKey='',curOk=()=>false;
+function renderRep(){const t=$('rtype').value,tot={},pc={};
+ curOk=t==='m'?(d=>d.startsWith($('rmonth').value)):t==='r'?(d=>d>=$('rfrom').value&&d<=$('rto').value):(d=>d===$('rdate').value);
+ repKey=t==='m'?$('rmonth').value:t==='r'?$('rfrom').value+' to '+$('rto').value:$('rdate').value;
+ Object.keys(S.issues).filter(curOk).forEach(d=>Object.entries(S.issues[d]).forEach(([k,r])=>{tot[r.id]=(tot[r.id]||0)+r.q;(pc[r.id]=pc[r.id]||new Set()).add(r.g||k)}));
+ repRows=Object.keys(tot).map(id=>[D[id]?D[id].code:id,D[id]?D[id].name:id,tot[id],pc[id].size,stk(id),id]).sort((a,b)=>a[1].localeCompare(b[1]));
+ $('rtitle').textContent='Drug-wise expenditure – '+repKey;
  const sum=repRows.reduce((a,r)=>a+r[2],0);
- $('rtab').innerHTML=repRows.length?`<table><tr><th>#</th><th>Code</th><th>Drug</th><th>Issued</th><th>Stock now</th></tr>${repRows.map((r,i)=>`<tr><td>${i+1}</td><td>${r[0]}</td><td>${esc(r[1])}</td><td class="n"><b>${r[2]}</b></td><td class="n">${r[3]}</td></tr>`).join('')}<tr><th colspan="3">Total (${repRows.length} drugs)</th><th class="n">${sum}</th><th></th></tr></table>`:'<div class="muted">No issues in this period.</div>'}
-function csv(){const m=$('rtype').value==='m',k=m?$('rmonth').value:$('rdate').value;
- const t='Code,Drug,Issued,Stock now\n'+repRows.map(r=>`${r[0]},"${r[1].replace(/"/g,'""')}",${r[2]},${r[3]}`).join('\n');
- dl(new Blob(['\ufeff'+t],{type:'text/csv'}),'issue-report-'+k+'.csv')}
+ $('rtab').innerHTML=repRows.length?`<table><tr><th>#</th><th>Code</th><th>Drug</th><th>Issued</th><th>Patients</th><th>Stock now</th></tr>${repRows.map((r,i)=>`<tr style="cursor:pointer" onclick="drugDetail('${r[5]}')"><td>${i+1}</td><td>${r[0]}</td><td>${esc(r[1])}</td><td class="n"><b>${r[2]}</b></td><td class="n">${r[3]}</td><td class="n">${r[4]}</td></tr>`).join('')}<tr><th colspan="3">Total (${repRows.length} drugs)</th><th class="n">${sum}</th><th></th><th></th></tr></table>`:'<div class="muted">No issues in this period.</div>'}
+function drugDetail(id){const rows=[];Object.keys(S.issues).filter(curOk).sort().forEach(d=>{let q=0;Object.values(S.issues[d]).forEach(r=>{if(r.id===id)q+=r.q});if(q)rows.push([d,q])});
+ $('dname').textContent=(D[id]?D[id].name:id)+' – '+repKey;
+ $('dtab').innerHTML='<table><tr><th>Date</th><th>Issued</th></tr>'+rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td></tr>`).join('')+`<tr><th>Total</th><th class="n">${rows.reduce((a,r)=>a+r[1],0)}</th></tr></table>`;$('dm').classList.add('on')}
+function csv(){const t='Code,Drug,Issued,Patients,Stock now\n'+repRows.map(r=>`${r[0]},"${r[1].replace(/"/g,'""')}",${r[2]},${r[3]},${r[4]}`).join('\n');
+ dl(new Blob(['\ufeff'+t],{type:'text/csv'}),'drugwise-expenditure-'+repKey.replace(/ /g,'_')+'.csv')}
 function backup(){dl(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),'issue-register-backup-'+today()+'.json')}
 function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
 function renderSet(){$('lowv').value=LOW();const b=Object.entries(S.barcodes);$('bclist').innerHTML=b.length?b.map(([c,id])=>`${esc(c)} → ${esc(D[id]?D[id].name:id)}`).join('<br>'):'None yet. A barcode is learned the first time you scan it.'}
-function renderAll(){renderIssue();renderStock();renderRecv();renderRep();renderSet()}
-go('issue');init();
+function renderAll(){renderCart();renderIssue();renderStock();renderRecv();renderRep();renderSet()}
+go('issue');init();renderCart();
 </script></body></html>
