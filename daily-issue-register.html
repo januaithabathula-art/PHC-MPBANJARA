@@ -23,7 +23,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
 .modal.on{display:flex}.modal .box{background:#fff;border-radius:10px;padding:16px;width:100%;max-width:420px;max-height:90vh;overflow:auto}
 #reader{width:100%}h3{margin:4px 0 8px;font-size:15px}.muted{color:#667;font-size:12px}
 .pt{display:none}
-@media print{header,nav,.np{display:none!important}body{background:#fff}.card{box-shadow:none;padding:0}.pt{display:block;text-align:center;margin-bottom:8px}main{padding:0}}
+@media print{@page{size:landscape}header,nav,.np{display:none!important}body{background:#fff}.card{box-shadow:none;padding:0}.pt{display:block;text-align:center;margin-bottom:8px}main{padding:0}}
 </style></head><body>
 <header><h1>💊 PHC Parnasala<br><span style="font-size:12px;font-weight:normal">Daily Patient Issue Register</span></h1><span id="mode"></span></header>
 <nav id="nav"></nav>
@@ -59,7 +59,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
 <!-- REPORTS -->
 <section class="tab" id="t-rep">
  <div class="card np"><div class="row">
-  <select id="rtype"><option value="d">Daily (drug-wise)</option><option value="m">Monthly (drug-wise)</option><option value="r">Date range (drug-wise)</option></select>
+  <select id="rtype"><option value="d">Daily (drug-wise)</option><option value="m">Monthly (drug-wise)</option><option value="g">Monthly – day-wise grid</option><option value="r">Date range (drug-wise)</option></select>
   <input type="date" id="rdate"><input type="month" id="rmonth" style="display:none"></div>
   <div class="row" id="rrange" style="display:none"><input type="date" id="rfrom"><input type="date" id="rto"></div>
   <div class="row"><button class="b" onclick="window.print()">🖨️ Print</button><button class="b g" onclick="csv()">⬇ Excel (CSV)</button></div>
@@ -255,21 +255,30 @@ function syncExtra(){Object.entries(S.extra||{}).forEach(([id,e])=>{if(!D[id]){D
 
 /* ---------- reports ---------- */
 $('rdate').value=today();$('rmonth').value=today().slice(0,7);$('rfrom').value=today().slice(0,8)+'01';$('rto').value=today();
-$('rtype').onchange=()=>{const t=$('rtype').value;$('rdate').style.display=t==='d'?'':'none';$('rmonth').style.display=t==='m'?'':'none';$('rrange').style.display=t==='r'?'':'none';renderRep()};
+$('rtype').onchange=()=>{const t=$('rtype').value;$('rdate').style.display=t==='d'?'':'none';$('rmonth').style.display=(t==='m'||t==='g')?'':'none';$('rrange').style.display=t==='r'?'':'none';renderRep()};
 ['rdate','rmonth','rfrom','rto'].forEach(i=>$(i).onchange=renderRep);
 let repRows=[],repKey='',curOk=()=>false;
 function renderRep(){const t=$('rtype').value,tot={},pc={};
- curOk=t==='m'?(d=>d.startsWith($('rmonth').value)):t==='r'?(d=>d>=$('rfrom').value&&d<=$('rto').value):(d=>d===$('rdate').value);
- repKey=t==='m'?$('rmonth').value:t==='r'?$('rfrom').value+' to '+$('rto').value:$('rdate').value;
+ curOk=(t==='m'||t==='g')?(d=>d.startsWith($('rmonth').value)):t==='r'?(d=>d>=$('rfrom').value&&d<=$('rto').value):(d=>d===$('rdate').value);
+ repKey=(t==='m'||t==='g')?$('rmonth').value:t==='r'?$('rfrom').value+' to '+$('rto').value:$('rdate').value;
+ if(t==='g'){renderGrid();return}
  Object.keys(S.issues).filter(curOk).forEach(d=>Object.entries(S.issues[d]).forEach(([k,r])=>{tot[r.id]=(tot[r.id]||0)+r.q;(pc[r.id]=pc[r.id]||new Set()).add(r.g||k)}));
  repRows=Object.keys(tot).map(id=>[D[id]?D[id].code:id,D[id]?D[id].name:id,tot[id],pc[id].size,stk(id),id]).sort((a,b)=>a[1].localeCompare(b[1]));
  $('rtitle').textContent='Drug-wise expenditure – '+repKey;
  const sum=repRows.reduce((a,r)=>a+r[2],0);
  $('rtab').innerHTML=repRows.length?`<table><tr><th>#</th><th>Code</th><th>Drug</th><th>Issued</th><th>Patients</th><th>Stock now</th></tr>${repRows.map((r,i)=>`<tr style="cursor:pointer" onclick="drugDetail('${r[5]}')"><td>${i+1}</td><td>${r[0]}</td><td>${esc(r[1])}</td><td class="n"><b>${r[2]}</b></td><td class="n">${r[3]}</td><td class="n">${r[4]}</td></tr>`).join('')}<tr><th colspan="3">Total (${repRows.length} drugs)</th><th class="n">${sum}</th><th></th><th></th></tr></table>`:'<div class="muted">No issues in this period.</div>'}
+function renderGrid(){const mk=$('rmonth').value,[Y,M]=mk.split('-').map(Number),nd=new Date(Y,M,0).getDate(),g={};
+ for(let d=1;d<=nd;d++){const o=S.issues[mk+'-'+String(d).padStart(2,'0')]||{};Object.values(o).forEach(r=>{(g[r.id]=g[r.id]||Array(nd).fill(0))[d-1]+=r.q})}
+ const ids=Object.keys(g).sort((a,b)=>(D[a]?D[a].name:a).localeCompare(D[b]?D[b].name:b));
+ repRows=ids.map(id=>[D[id]?D[id].code:id,D[id]?D[id].name:id,...g[id],g[id].reduce((a,b)=>a+b,0)]);repGridN=nd;
+ $('rtitle').textContent='Drug-wise, day-wise issue – '+mk;
+ const dt=Array(nd).fill(0);ids.forEach(id=>g[id].forEach((q,i)=>dt[i]+=q));
+ $('rtab').innerHTML=ids.length?`<div style="overflow-x:auto"><table style="font-size:11px"><tr><th>#</th><th>Drug</th>${Array.from({length:nd},(_,i)=>`<th>${i+1}</th>`).join('')}<th>Total</th></tr>${ids.map((id,n)=>`<tr><td>${n+1}</td><td style="min-width:150px">${esc(D[id]?D[id].name:id)}</td>${g[id].map(q=>`<td class="n">${q||''}</td>`).join('')}<td class="n"><b>${g[id].reduce((a,b)=>a+b,0)}</b></td></tr>`).join('')}<tr><th colspan="2">Total</th>${dt.map(q=>`<th class="n">${q||''}</th>`).join('')}<th class="n">${dt.reduce((a,b)=>a+b,0)}</th></tr></table></div>`:'<div class="muted">No issues in this month.</div>'}
+let repGridN=0;
 function drugDetail(id){const rows=[];Object.keys(S.issues).filter(curOk).sort().forEach(d=>{let q=0;Object.values(S.issues[d]).forEach(r=>{if(r.id===id)q+=r.q});if(q)rows.push([d,q])});
  $('dname').textContent=(D[id]?D[id].name:id)+' – '+repKey;
  $('dtab').innerHTML='<table><tr><th>Date</th><th>Issued</th></tr>'+rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td></tr>`).join('')+`<tr><th>Total</th><th class="n">${rows.reduce((a,r)=>a+r[1],0)}</th></tr></table>`;$('dm').classList.add('on')}
-function csv(){const t='Code,Drug,Issued,Patients,Stock now\n'+repRows.map(r=>`${r[0]},"${r[1].replace(/"/g,'""')}",${r[2]},${r[3]},${r[4]}`).join('\n');
+function csv(){if($('rtype').value==='g'){const h='Code,Drug,'+Array.from({length:repGridN},(_,i)=>i+1).join(',')+',Total\n';dl(new Blob(['\ufeff'+h+repRows.map(r=>r[0]+',"'+String(r[1]).replace(/"/g,'""')+'",'+r.slice(2).join(',')).join('\n')],{type:'text/csv'}),'daywise-'+repKey+'.csv');return}const t='Code,Drug,Issued,Patients,Stock now\n'+repRows.map(r=>`${r[0]},"${r[1].replace(/"/g,'""')}",${r[2]},${r[3]},${r[4]}`).join('\n');
  dl(new Blob(['\ufeff'+t],{type:'text/csv'}),'drugwise-expenditure-'+repKey.replace(/ /g,'_')+'.csv')}
 function backup(){dl(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),'issue-register-backup-'+today()+'.json')}
 function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
