@@ -73,6 +73,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
  <div class="card"><h3>Low-stock limit</h3><div class="row"><input type="number" id="lowv" min="0"><button class="b s" onclick="saveLow()">Save</button></div>
  <div class="muted">Drugs with stock at or below this number show in red.</div></div>
  <div class="card"><h3>Barcodes learned</h3><div id="bclist" class="muted"></div></div>
+ <div class="card"><h3>Print barcode labels</h3>
+ <div class="muted">Prints a scannable barcode (with drug name and code) for each drug. Stick it on the shelf or box. When scanned, the drug is selected automatically.</div>
+ <div class="row" style="margin-top:8px"><button class="b" onclick="printLabels(true)">🖨 Print all drugs</button><button class="b g" onclick="printLabels(false)">🖨 Print selected</button></div>
+ <input id="lsearch" placeholder="Search drug to select" style="margin-top:8px"><div class="row" style="margin-top:6px"><select id="lform"><option value="">All forms</option></select><button class="b o s" onclick="labelAllShown(true)">Select shown</button><button class="b o s" onclick="labelAllShown(false)">Clear shown</button></div>
+ <div id="llist"></div></div>
  <div class="card"><h3>Backup</h3><button class="b o" onclick="backup()">⬇ Download backup (JSON)</button></div>
 </section>
 </main>
@@ -164,7 +169,7 @@ function saveCart(){if(!cart.length)return;const over=cart.filter(c=>c.q>stk(c.i
  if(over.length&&!confirm('Stock is less than the quantity for: '+over.map(c=>D[c.id].name).join(', ')+'. Save anyway?'))return;
  addIssues($('idate').value,$('ipat').value.trim(),cart);cart=[];$('ipat').value='';renderCart();$('isearch').focus()}
 $('isearch').addEventListener('input',e=>$('ires').innerHTML=resList(find(e.target.value),'pickIssue'));
-$('isearch').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value.trim();if(/^[\w\-]{5,}$/.test(v)&&/\d/.test(v)&&!find(v).length)handleCode(v)}});
+$('isearch').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value.trim();if((/^[\w\-]{5,}$/.test(v)&&/\d/.test(v)||/^D[\w.\-]+$/.test(v))&&!find(v).length)handleCode(v)}});
 $('rsearch').addEventListener('input',e=>$('rres').innerHTML=resList(find(e.target.value),'pickRecv'));
 $('idate').value=today();$('idate').onchange=renderIssue;
 function renderIssue(){const d=$('idate').value,o=S.issues[d]||{};$('ilabel').textContent=d;
@@ -176,7 +181,8 @@ function slip(d,g){const o=S.issues[d]||{};const it=Object.keys(o).filter(k=>(o[
 
 /* ---------- barcode ---------- */
 let pendCode=null;
-function handleCode(code){const c=code.replace(/[.#$\[\]\/]/g,'_'),id=S.barcodes[c];
+function handleCode(code){const mm=/^D(.+)$/.exec(code.trim());if(mm&&!S.barcodes[code.replace(/[.#$\[\]\/]/g,'_')]){const id=byCode()[mm[1]];if(id){$('isearch').value='';$('ires').innerHTML='';pickIssue(id);return}}
+ const c=code.replace(/[.#$\[\]\/]/g,'_'),id=S.barcodes[c];
  if(id&&D[id]){$('isearch').value='';$('ires').innerHTML='';pickIssue(id)}
  else{pendCode=code;$('pcode').textContent='Code: '+code;$('psearch').value='';$('pres').innerHTML='';$('pm').classList.add('on');setTimeout(()=>$('psearch').focus(),50)}}
 $('psearch').addEventListener('input',e=>$('pres').innerHTML=resList(find(e.target.value),'pickMap'));
@@ -254,6 +260,26 @@ function applyImport(){const mode=document.querySelector('input[name=imode]:chec
  closeM('im');alert('Imported '+impRows.length+' items.')}
 function syncExtra(){Object.entries(S.extra||{}).forEach(([id,e])=>{if(!D[id]){D[id]={id,code:e.code,name:e.name,form:e.form,type:''};DRUGS.push([id,e.code,e.name,e.form,''])}})}
 
+/* ---------- barcode labels (Code 128) ---------- */
+const C128=["11011001100","11001101100","11001100110","10010011000","10010001100","10001001100","10011001000","10011000100","10001100100","11001001000","11001000100","11000100100","10110011100","10011011100","10011001110","10111001100","10011101100","10011100110","11001110010","11001011100","11001001110","11011100100","11001110100","11101101110","11101001100","11100101100","11100100110","11101100100","11100110100","11100110010","11011011000","11011000110","11000110110","10100011000","10001011000","10001000110","10110001000","10001101000","10001100010","11010001000","11000101000","11000100010","10110111000","10110001110","10001101110","10111011000","10111000110","10001110110","11101110110","11010001110","11000101110","11011101000","11011100010","11011101110","11101011000","11101000110","11100010110","11101101000","11101100010","11100011010","11101111010","11001000010","11110001010","10100110000","10100001100","10010110000","10010000110","10000101100","10000100110","10110010000","10110000100","10011010000","10011000010","10000110100","10000110010","11000010010","11001010000","11110111010","11000010100","10001111010","10100111100","10010111100","10010011110","10111100100","10011110100","10011110010","11110100100","11110010100","11110010010","11011011110","11011110110","11110110110","10101111000","10100011110","10001011110","10111101000","10111100010","11110101000","11110100010","10111011110","10111101110","11101011110","11110101110","11010000100","11010010000","11010011100"],C128STOP='11000111010';
+function code128svg(txt,h){let v=[104],sum=104;for(let i=0;i<txt.length;i++){const c=txt.charCodeAt(i)-32;if(c<0||c>94)continue;v.push(c);sum+=c*v.length-c*0;}
+ // checksum: start + sum(value*position)
+ let cs=104;v.slice(1).forEach((c,i)=>cs+=c*(i+1));v.push(cs%103);
+ const bits=v.map(x=>C128[x]).join('')+C128STOP+'11',q=10;let x=q,r='';
+ for(let i=0;i<bits.length;i++){if(bits[i]==='1'){let j=i;while(bits[j]==='1')j++;r+=`<rect x="${x+i}" y="0" width="${j-i}" height="${h}"/>`;i=j-1}}
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bits.length+2*q} ${h}" preserveAspectRatio="none" style="width:100%;height:${h/2.2}px" fill="#000">${r}</svg>`}
+const labelVal=d=>'D'+d.code;
+function renderLabelPick(){const q=$('lsearch').value.trim().toLowerCase(),f=$('lform').value;
+ const a=DRUGS.filter(x=>(!q||(x[2]+' '+x[1]).toLowerCase().includes(q))&&(!f||x[3]===f));
+ $('llist').innerHTML=`<div class="muted">${a.length} drugs shown · ${labelSel.size} selected</div>`+a.slice(0,300).map(x=>`<label class="item" style="cursor:pointer"><span><input type="checkbox" style="width:auto" ${labelSel.has(x[0])?'checked':''} onchange="toggleLabel('${x[0]}',this.checked)"> ${esc(x[2])}<br><small>${esc(x[1])} · ${esc(x[3])}</small></span></label>`).join('')}
+const labelSel=new Set();
+function toggleLabel(id,on){on?labelSel.add(id):labelSel.delete(id);renderLabelPick()}
+function labelAllShown(on){const q=$('lsearch').value.trim().toLowerCase(),f=$('lform').value;DRUGS.filter(x=>(!q||(x[2]+' '+x[1]).toLowerCase().includes(q))&&(!f||x[3]===f)).forEach(x=>on?labelSel.add(x[0]):labelSel.delete(x[0]));renderLabelPick()}
+function printLabels(all){const ids=all?DRUGS.map(x=>x[0]):[...labelSel];if(!ids.length){alert('Select drugs first');return}
+ const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print');return}
+ const cells=ids.map(id=>{const d=D[id];return `<div class="lb"><div class="ph">PHC Parnasala</div><div class="nm">${esc(d.name)}</div>${code128svg(labelVal(d),60)}<div class="cd">${esc(labelVal(d))}</div></div>`}).join('');
+ w.document.write(`<html><head><title>Drug barcode labels</title><style>@page{size:A4;margin:8mm}body{margin:0;font-family:Arial,sans-serif}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.lb{border:1px dashed #999;padding:2mm 3mm;height:38mm;overflow:hidden;box-sizing:border-box;page-break-inside:avoid}.ph{font-size:7pt;color:#444}.nm{font-size:8.5pt;font-weight:bold;height:9.5mm;overflow:hidden;line-height:1.15}.cd{font-size:8pt;text-align:center;font-family:monospace}svg{margin-top:1mm}</style></head><body><div class="g">${cells}</div><scr`+`ipt>window.onload=()=>setTimeout(()=>print(),300)<\/scr`+`ipt></body></html>`);w.document.close()}
+
 /* ---------- reports ---------- */
 $('rdate').value=today();$('rmonth').value=today().slice(0,7);$('rfrom').value=today().slice(0,8)+'01';$('rto').value=today();
 $('rtype').onchange=()=>{const t=$('rtype').value;$('rdate').style.display=t==='d'?'':'none';$('rmonth').style.display=(t==='m'||t==='g'||t==='s')?'':'none';$('rsingle').style.display=t==='s'?'':'none';$('rrange').style.display=t==='r'?'':'none';renderRep()};
@@ -299,7 +325,8 @@ function csv(){if($('rtype').value==='s'){dl(new Blob(['\ufeff'+'Date/Month,Days
  dl(new Blob(['\ufeff'+t],{type:'text/csv'}),'drugwise-expenditure-'+repKey.replace(/ /g,'_')+'.csv')}
 function backup(){dl(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),'issue-register-backup-'+today()+'.json')}
 function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
-function renderSet(){$('lowv').value=LOW();const b=Object.entries(S.barcodes);$('bclist').innerHTML=b.length?b.map(([c,id])=>`${esc(c)} → ${esc(D[id]?D[id].name:id)}`).join('<br>'):'None yet. A barcode is learned the first time you scan it.'}
+function renderSet(){if($('lform').options.length<2)[...new Set(DRUGS.map(x=>x[3]))].forEach(f=>$('lform').insertAdjacentHTML('beforeend',`<option>${f}</option>`));renderLabelPick();$('lowv').value=LOW();const b=Object.entries(S.barcodes);$('bclist').innerHTML=b.length?b.map(([c,id])=>`${esc(c)} → ${esc(D[id]?D[id].name:id)}`).join('<br>'):'None yet. A barcode is learned the first time you scan it.'}
 function renderAll(){syncExtra();renderCart();renderIssue();renderStock();renderRecv();renderRep();renderSet()}
+$('lsearch').addEventListener('input',renderLabelPick);$('lform').addEventListener('change',renderLabelPick);
 go('issue');init();renderCart();
 </script></body></html>
