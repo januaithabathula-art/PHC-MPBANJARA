@@ -102,7 +102,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
  <div class="row"><button class="b o" onclick="closeM('qm')">Cancel</button><button class="b g" id="qok">Save</button></div></div></div>
 <!-- scan modal -->
 <div class="modal" id="sm"><div class="box"><h3>Scan barcode</h3><video id="vid" playsinline style="width:100%;display:none"></video><div id="reader"></div>
- <div class="muted" id="smsg"></div><button class="b o" style="margin-top:8px;width:100%" onclick="closeScan()">Close</button></div></div>
+ <div class="muted" id="smsg"></div><button class="b o" style="margin-top:8px;width:100%" onclick="closeScan()">✔ Done</button></div></div>
 <!-- pick modal for unknown barcode -->
 <div class="modal" id="pm"><div class="box"><h3>New barcode</h3><div class="muted" id="pcode"></div>
  <p>Which drug is this? Pick once – next time it is selected automatically.</p>
@@ -210,15 +210,22 @@ function handleCode(code){const mm=/^D(.+)$/.exec(code.trim());if(mm&&!S.barcode
  else{pendCode=code;$('pcode').textContent='Code: '+code;$('psearch').value='';$('pres').innerHTML='';$('pm').classList.add('on');setTimeout(()=>$('psearch').focus(),50)}}
 $('psearch').addEventListener('input',e=>$('pres').innerHTML=resList(find(e.target.value),'pickMap'));
 function pickMap(id){mapBarcode(pendCode,id);closeM('pm');scanPick(id)}
-let stream=null,h5=null,scanning=false;
-async function openScan(){$('sm').classList.add('on');$('smsg').textContent='Point camera at the barcode…';scanning=true;
+let stream=null,h5=null,scanning=false,camLast='',camTs=0,camN=0;
+function resolveCode(code){const mm=/^D(.+)$/.exec(code.trim());const k=code.replace(/[.#$\[\]\/]/g,'_');if(S.barcodes[k]&&D[S.barcodes[k]])return S.barcodes[k];if(mm)return byCode()[mm[1]]||null;return null}
+function onCamCode(c){const now=Date.now();
+ if(!autoScan){closeScan();handleCode(c);return}
+ if(c===camLast&&now-camTs<1200){camTs=now;return} // same strip still in view
+ camLast=c;camTs=now;const id=resolveCode(c);
+ if(id){scanPick(id);camN++;$('smsg').textContent='Scanned '+camN+' · point at next strip, tap Done when finished'}
+ else{closeScan();handleCode(c)}}
+async function openScan(){camLast='';camTs=0;camN=0;$('sm').classList.add('on');$('smsg').textContent='Point camera at the barcode…';scanning=true;
  try{
   if('BarcodeDetector' in window){const det=new BarcodeDetector();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
    const v=$('vid');v.style.display='block';$('reader').style.display='none';v.srcObject=stream;await v.play();
-   const loop=async()=>{if(!scanning)return;try{const r=await det.detect(v);if(r.length){const c=r[0].rawValue;closeScan();handleCode(c);return}}catch(e){}requestAnimationFrame(loop)};loop();
+   const loop=async()=>{if(!scanning)return;try{const r=await det.detect(v);if(r.length){onCamCode(r[0].rawValue)}}catch(e){}requestAnimationFrame(loop)};loop();
   }else{await new Promise((res,rej)=>{if(window.Html5Qrcode)return res();const s=document.createElement('script');s.src='https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
    $('vid').style.display='none';$('reader').style.display='block';h5=new Html5Qrcode('reader');
-   await h5.start({facingMode:'environment'},{fps:10,qrbox:250},c=>{closeScan();handleCode(c)})}
+   await h5.start({facingMode:'environment'},{fps:10,qrbox:250},c=>onCamCode(c))}
  }catch(e){$('smsg').textContent='Camera not available. Allow camera permission, or use a USB scanner / search by name.'}}
 function closeScan(){scanning=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
  if(h5){h5.stop().catch(()=>{}).then(()=>{try{h5.clear()}catch(e){}});h5=null}$('sm').classList.remove('on')}
