@@ -82,6 +82,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
 </section>
 </main>
 <div class="modal" id="im"><div class="box"><h3>Import stock</h3><div id="ibody"></div></div></div>
+<div class="modal" id="em"><div class="box"><h3 id="ename"></h3><div class="muted">Edit received entry</div>
+ <label class="muted">Quantity received</label><input type="number" id="eq" min="0" inputmode="numeric">
+ <label class="muted">Batch no.</label><input id="eb">
+ <label class="muted">Expiry date</label><input type="date" id="ee">
+ <label class="muted">Received date</label><input type="date" id="ed">
+ <div class="row" style="margin-top:10px"><button class="b o" onclick="closeM('em')">Cancel</button><button class="b g" onclick="saveEditRecv()">Save</button></div></div></div>
 <!-- qty modal -->
 <div class="modal" id="qm"><div class="box"><h3 id="qname"></h3><div class="muted" id="qinfo"></div>
  <div id="qextra"></div>
@@ -206,9 +212,16 @@ function closeScan(){scanning=false;if(stream){stream.getTracks().forEach(t=>t.s
 function renderStock(){const q=$('ssearch').value.trim().toLowerCase(),f=$('sform').value,m=$('sfilter').value;
  const a=DRUGS.filter(x=>(!q||(x[2]+' '+x[1]).toLowerCase().includes(q))&&(!f||x[3]===f)&&(m!=='in'||stk(x[0])>0)&&(m!=='low'||stk(x[0])<=LOW()));
  $('slist').innerHTML=`<div class="muted">${a.length} drugs</div>`+a.slice(0,200).map(x=>{const d=D[x[0]];return `<div class="item" onclick="pickRecv('${d.id}')"><div>${esc(d.name)}<br><small>${d.code} · ${d.form}</small></div><div class="q ${stClass(d.id)}">${stk(d.id)}</div></div>`}).join('')+(a.length>200?'<div class="muted">Showing first 200 – search to narrow.</div>':'')}
-function renderRecv(){const ks=Object.keys(S.receipts).sort((a,b)=>S.receipts[b].t-S.receipts[a].t).slice(0,15);
- $('rlist').innerHTML=ks.length?ks.map(k=>{const r=S.receipts[k],x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}<br><small>${r.date}${r.batch?' · Batch '+esc(r.batch):''}${r.exp?' · Exp '+r.exp:''}</small></div><div class="q ok">+${r.q}</div></div>`}).join(''):'<div class="muted">No receipts yet.</div>'}
-
+function renderRecv(){const ks=Object.keys(S.receipts).sort((a,b)=>S.receipts[b].t-S.receipts[a].t).slice(0,40);
+ $('rlist').innerHTML=ks.length?ks.map(k=>{const r=S.receipts[k],x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}<br><small>${r.date||''}${r.batch?' · Batch '+esc(r.batch):''}${r.exp?' · Exp '+r.exp:''}</small></div><div class="q ok">+${r.q} <button class="b o" style="padding:3px 8px" onclick="editRecv('${k}')">✎</button> <button class="b r" style="padding:3px 8px" onclick="delRecv('${k}')">✕</button></div></div>`}).join(''):'<div class="muted">No receipts yet.</div>'}
+let editK=null;
+function editRecv(k){const r=S.receipts[k];if(!r)return;editK=k;$('ename').textContent=D[r.id]?D[r.id].name:r.id;$('eq').value=r.q;$('eb').value=r.batch||'';$('ee').value=r.exp||'';$('ed').value=r.date||'';$('em').classList.add('on')}
+function saveEditRecv(){const r=S.receipts[editK];if(!r)return;const q=Math.floor(+$('eq').value);if(!(q>=0)||$('eq').value===''){alert('Enter quantity');return}
+ const upd={q,batch:$('eb').value.trim(),exp:$('ee').value,date:$('ed').value||r.date},diff=q-r.q;
+ if(useFB)root.child('receipts/'+editK).update(upd);else Object.assign(r,upd);
+ if(diff)adj(r.id,diff);if(!useFB)saveLocal();closeM('em')}
+function delRecv(k){const r=S.receipts[k];if(!r)return;if(!confirm('Delete this received entry? Stock will reduce by '+r.q+'.'))return;
+ if(useFB)root.child('receipts/'+k).remove();else delete S.receipts[k];adj(r.id,-r.q);if(!useFB)saveLocal()}
 /* ---------- e-Aushadhi import ---------- */
 function parseStockPages(pages){ // pages: [[{s,x,top}]] -> [{code,name,form,q}]
  const out=[];let exp=1;
