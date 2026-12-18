@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PHC MP Banjara – Daily Patient Issue Register</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#1b2733}
+header{background:#1f4e79;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+header h1{font-size:17px;margin:0}#mode{font-size:11px;background:#ffffff33;padding:2px 8px;border-radius:10px}
+nav{display:flex;background:#fff;border-bottom:1px solid #ccd;position:sticky;top:0;z-index:5;overflow-x:auto}
+nav button{flex:1;min-width:80px;padding:11px 6px;border:0;background:none;font-size:14px;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{border-color:#1f4e79;color:#1f4e79;font-weight:bold}
+main{max-width:980px;margin:0 auto;padding:12px}.tab{display:none}.tab.on{display:block}
+.card{background:#fff;border-radius:8px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+input,select,button.b{font-size:15px;padding:9px;border:1px solid #bbc;border-radius:6px}
+input,select{width:100%}button.b{background:#1f4e79;color:#fff;border:0;cursor:pointer}
+button.b.g{background:#2e7d32}button.b.r{background:#c62828}button.b.o{background:#6b7785}
+.row{display:flex;gap:8px;margin-bottom:8px;align-items:center}.row>*{flex:1}.row>.s{flex:0 0 auto}
+.item{display:flex;justify-content:space-between;gap:8px;padding:9px 6px;border-bottom:1px solid #eee;cursor:pointer}
+.item:hover{background:#eef4fb}.item small{color:#667}.q{white-space:nowrap;font-weight:bold}
+.low{color:#c62828}.ok{color:#2e7d32}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccd;padding:5px 6px;text-align:left}th{background:#d9e2f3}td.n{text-align:right}
+.modal{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+.modal.on{display:flex}.modal .box{background:#fff;border-radius:10px;padding:16px;width:100%;max-width:420px;max-height:90vh;overflow:auto}
+#reader{width:100%}h3{margin:4px 0 8px;font-size:15px}.muted{color:#667;font-size:12px}
+.pt{display:none}
+@media print{@page{size:landscape}header,nav,.np{display:none!important}body{background:#fff}.card{box-shadow:none;padding:0}.pt{display:block;text-align:center;margin-bottom:8px}main{padding:0}}
+</style></head><body>
+<header><h1>💊 PHC MP Banjara<br><span style="font-size:12px;font-weight:normal">Daily Patient Issue Register</span></h1><span id="mode"></span></header>
+<nav id="nav"></nav>
+<main>
+<!-- ISSUE -->
+<section class="tab on" id="t-issue">
+ <div class="card np">
+  <div class="row"><div><label class="muted">Date</label><input type="date" id="idate"></div>
+   <button class="b s" onclick="openScan()">📷 Scan</button></div>
+  <input id="ipat" placeholder="Patient name / OP No. (optional)" style="margin-bottom:8px">
+  <input id="isearch" placeholder="Search drug name / code, or scan with USB scanner + Enter" autocomplete="off">
+  <label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="autoscan" style="width:auto" onchange="setAuto(this.checked)"> Auto-add on scan (each scan adds one strip / pack, no quantity entry)</label>
+  <div class="muted" style="margin-top:4px">Tap a drug, enter quantity – it is added to this patient's list. Add 3–4 drugs, then Save all.</div>
+  <div id="ires"></div>
+ </div>
+ <div class="card np" id="cartcard" style="display:none"><h3>Medicines for this patient</h3><div id="cart"></div>
+  <div class="row"><button class="b o" onclick="clearCart()">Clear</button><button class="b g" onclick="saveCart()">✔ Save all</button></div></div>
+ <div class="card"><h3>Issued on <span id="ilabel"></span></h3><div id="ilist"></div></div>
+</section>
+<!-- STOCK -->
+<section class="tab" id="t-stock">
+ <div class="card"><input id="ssearch" placeholder="Search drug to see stock count">
+ <div class="row" style="margin-top:8px"><select id="sform"><option value="">All forms</option></select><select id="sfilter"><option value="">All</option><option value="in">In stock</option><option value="low">Low / zero</option></select></div>
+ <div id="slist"></div></div>
+</section>
+<!-- RECEIVE -->
+<section class="tab" id="t-recv">
+ <div class="card"><h3>Receive stock / set opening stock</h3>
+ <input id="rsearch" placeholder="Search drug" autocomplete="off"><div id="rres"></div></div>
+ <div class="card np"><h3>Import from e-Aushadhi</h3><div class="muted">Choose the "Stock In Hand Report" PDF of your store.</div>
+ <input type="file" accept="application/pdf" onchange="onImportFile(this.files[0]);this.value=''" style="margin-top:8px"><div class="muted" id="imsg"></div></div>
+ <div class="card"><h3>Recent receipts</h3><div id="rlist"></div></div>
+</section>
+<!-- REPORTS -->
+<section class="tab" id="t-rep">
+ <div class="card np"><div class="row">
+  <select id="rtype"><option value="d">Daily (drug-wise)</option><option value="m">Monthly (drug-wise)</option><option value="g">Monthly – day-wise grid</option><option value="s">Single drug – date-wise &amp; month-wise</option><option value="r">Date range (drug-wise)</option></select>
+  <input type="date" id="rdate"><input type="month" id="rmonth" style="display:none"></div>
+  <div id="rsingle" style="display:none;margin-bottom:8px"><input id="rdsearch" placeholder="Search drug name / code" autocomplete="off"><div id="rdres"></div><div class="muted" id="rdsel"></div></div>
+  <div class="row" id="rrange" style="display:none"><input type="date" id="rfrom"><input type="date" id="rto"></div>
+  <div class="row"><button class="b" onclick="window.print()">🖨️ Print</button><button class="b g" onclick="csv()">⬇ Excel (CSV)</button></div>
+  <div class="muted">Tap a drug row to see its day-wise issue.</div></div>
+ <div class="card"><div class="pt"><b>PHC MP Banjara – Drug-wise Expenditure Report</b></div><h3 id="rtitle"></h3><div id="rtab"></div></div>
+</section>
+<div class="modal" id="dm"><div class="box"><h3 id="dname"></h3><div id="dtab"></div><button class="b o" style="margin-top:8px;width:100%" onclick="closeM('dm')">Close</button></div></div>
+<!-- HISTORY -->
+<section class="tab" id="t-hist">
+ <div class="card np"><div class="row"><select id="htype"><option value="i">Issued to patients</option><option value="r">Received stock</option><option value="a">Stock corrections</option></select><input id="hq" placeholder="Search drug / patient"></div>
+  <div class="row"><input type="date" id="hfrom"><input type="date" id="hto"></div>
+  <div class="row"><button class="b" onclick="window.print()">🖨️ Print</button><button class="b g" onclick="histCsv()">⬇ Excel (CSV)</button></div></div>
+ <div class="card"><div class="pt"><b>PHC MP Banjara – History</b></div><div id="htab"></div></div>
+</section>
+<!-- SETTINGS -->
+<section class="tab" id="t-set">
+ <div class="card"><h3>Low-stock limit</h3><div class="row"><input type="number" id="lowv" min="0"><button class="b s" onclick="saveLow()">Save</button></div>
+ <div class="muted">Drugs with stock at or below this number show in red.</div></div>
+ <div class="card"><h3>Barcodes learned</h3><div id="bclist" class="muted"></div></div>
+ <div class="card"><h3>Print barcode labels</h3>
+ <div class="muted">Prints a scannable barcode (with drug name and code) for each drug. Stick it on the shelf or box. When scanned, the drug is selected automatically.</div>
+ <div class="row" style="margin-top:8px"><button class="b" onclick="printLabels(true)">🖨 Print all drugs</button><button class="b g" onclick="printLabels(false)">🖨 Print selected</button></div>
+ <input id="lsearch" placeholder="Search drug to select" style="margin-top:8px"><div class="row" style="margin-top:6px"><select id="lform"><option value="">All forms</option></select><button class="b o s" onclick="labelAllShown(true)">Select shown</button><button class="b o s" onclick="labelAllShown(false)">Clear shown</button></div>
+ <div id="llist"></div></div>
+ <div class="card"><h3>Backup</h3>
+ <label class="muted" style="display:block;margin-bottom:8px"><input type="checkbox" id="autobk" style="width:auto" onchange="localStorage.setItem('autobk_mpb',this.checked?'1':'0')"> Auto backup: download a backup file once a day, the first time you use the app</label>
+ <button class="b o" onclick="backup()">⬇ Download backup now</button>
+ <div class="muted" id="lastbk" style="margin-top:6px"></div>
+ <h3 style="margin-top:14px">Restore from backup file</h3><div class="muted">This replaces all current data with the file's data.</div>
+ <input type="file" accept=".json,application/json" onchange="restoreBackup(this.files[0]);this.value=''" style="margin-top:6px"></div>
+</section>
+</main>
+<div class="modal" id="im"><div class="box"><h3>Import stock</h3><div id="ibody"></div></div></div>
+<div class="modal" id="em"><div class="box"><h3 id="ename"></h3><div class="muted">Edit received entry</div>
+ <label class="muted">Quantity received</label><input type="number" id="eq" min="0" inputmode="numeric">
+ <label class="muted">Batch no.</label><input id="eb">
+ <label class="muted">Expiry date</label><input type="date" id="ee">
+ <label class="muted">Received date</label><input type="date" id="ed">
+ <div class="row" style="margin-top:10px"><button class="b o" onclick="closeM('em')">Cancel</button><button class="b g" onclick="saveEditRecv()">Save</button></div></div></div>
+<div class="modal" id="sk"><div class="box"><h3 id="skname"></h3><div class="muted" id="skinfo"></div>
+ <label class="muted">Correct stock to (exact count)</label><input type="number" id="skq" min="0" inputmode="numeric">
+ <label class="muted" style="display:block;margin-top:8px">Units per strip / pack (added on each scan)</label><input type="number" id="skp" min="1" inputmode="numeric">
+ <div class="muted" style="margin-top:6px">Use this to fix the stock count directly (for example after a physical count).</div>
+ <div class="row" style="margin-top:10px"><button class="b o" onclick="closeM('sk')">Cancel</button><button class="b g" onclick="saveStock()">Save</button></div>
+ <button class="b" style="margin-top:8px;width:100%" onclick="closeM('sk');pickRecv(skId)">➕ Receive new stock instead</button></div></div>
+<!-- qty modal -->
+<div class="modal" id="qm"><div class="box"><h3 id="qname"></h3><div class="muted" id="qinfo"></div>
+ <div id="qextra"></div>
+ <input type="number" id="qty" min="1" inputmode="numeric" placeholder="Quantity" style="margin:10px 0">
+ <div class="row"><button class="b o" onclick="closeM('qm')">Cancel</button><button class="b g" id="qok">Save</button></div></div></div>
+<!-- scan modal -->
+<div class="modal" id="sm"><div class="box"><h3>Scan barcode</h3><video id="vid" playsinline style="width:100%;display:none"></video><div id="reader"></div>
+ <div class="muted" id="smsg"></div><button class="b o" style="margin-top:8px;width:100%" onclick="closeScan()">✔ Done</button></div></div>
+<!-- pick modal for unknown barcode -->
+<div class="modal" id="pm"><div class="box"><h3>New barcode</h3><div class="muted" id="pcode"></div>
+ <p>Which drug is this? Pick once – next time it is selected automatically.</p>
+ <input id="psearch" placeholder="Search drug"><div id="pres"></div>
+ <button class="b o" style="margin-top:8px;width:100%" onclick="closeM('pm')">Cancel</button></div></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+/* ====== PASTE YOUR FIREBASE CONFIG HERE (Project settings > Your apps > Web app) ====== */
+const FIREBASE_CONFIG={apiKey:"AIzaSyCC5-6uEew4d6h0aaUqif0qNOf8xrsGzVI",authDomain:"phc-daily-issue.firebaseapp.com",databaseURL:"https://phc-daily-issue-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"phc-daily-issue",appId:"1:891071414212:web:19fc116c06016c7b8a6e91"};
+/* ================================================================================ */
+const DRUGS=[["30","30","Acetazolamide Tablets 250mg","Tablets","EML"],["2062","2062","Acetyl Salicylic acid Tab 75mg","Tablets","EML"],["736","736","Albendazole Tablets IP 400mg","Tablets","EML"],["3333_01","3333.01","ALUMINIUM HYDROXIDE AND MAGNESIUM TRISILICATE TABLET","Tablets","EML"],["737","737","Amlodipine Tablets IP 5mg","Tablets","EML"],["1340","1340","Amoxicillin (A)500mg + Clavulanic acid (B)125mg Tablets","Tablets","EML"],["7","7","Amoxicillin Capsules 500mg","Tablets","EML"],["1341","1341","Amoxycillin 250mg + Clavulanic Acid 125mg Tablets","Tablets","EML"],["6","6","AMOXYCILLIN CAP IP 250 MG","Tablets","EML"],["4103","4103","ARTESUNATE TAB 50 MG","Tablets","EML"],["40","40","Ascorbic acid (Vitamin C) Tab 500mg","Tablets","EML"],["2065","2065","Atorvastatin tablet 10mg","Tablets","EML"],["3270_01","3270.01","Azithromycin Tab IP 250 mg","Tablets","EML"],["1699_2","1699.2","Azithromycin TAB IP - 500 MG","Tablets","EML"],["4133","4133","BETAHISTIDINE TAB IP 8 MG","Tablets","EML"],["58","58","Bisacodyl Tablets 5mg","Tablets","EML"],["2170","2170","Calcium Carbonate with Vitamin D3 Tablets 500mg +250 IU","Tablets","EML"],["2318_01","2318.01","CALCIUM (ELEMENTAL) CAP 500 MG","Tablets","EML"],["136","136","Carbamazepine Tablets 200mg","Tablets","EML"],["1145","1145","Carbimazole Tab. 5mg","Tablets","EML"],["2071","2071","Carvedilol Tab 3.125mg","Tablets","EML"],["2416","2416","Cefadroxil 500mg Tablet","Tablets","EML"],["1622","1622","CEFIXIME TAB IP 200 MG","Tablets","EML"],["1621","1621","CEFIXIME TAB IP DT 100 MG","Tablets","EML"],["2319","2319","Cefpodoxime Proxitel 200mg tab.","Tablets","EML"],["3237","3237","Cetirizine Tab IP 10 MG","Tablets","EML"],["106","106","Chloroquine Phosphate Tablets 250mg","Tablets","EML"],["1759","1759","Cinnarizine Tablets IP 25mg","Tablets","EML"],["94","94","Ciprofloxacin Tablets 500mg","Tablets","EML"],["1338","1338","Clopidogrel Tablets 75mg","Tablets","EML"],["3266","3266","Cloxacillin (Capsule 250 mg)","Tablets","EML"],["3273","3273","Co-trimoxazole (Sulphamethoxazol e (A) + Trimethoprim (B)) (Tablet 400 mg (A) + 80 mg (B))","Tablets","EML"],["3238","3238","Dexamethasone Tablet 0.5 mg","Tablets","EML"],["197","197","Diclofenac 50mg Tablets","Tablets","EML"],["193","193","Dicyclomine Tablets 10mg","Tablets","EML"],["201","201","Diethylcarbamazine Tablet 100 mg","Tablets","EML"],["2423","2423","Diloxanide Furoate 500mg Tablet","Tablets","EML"],["207","207","Diltiazem Tablets 30mg","Tablets","EML"],["1137","1137","Domperidone Tablets 10mg","Tablets","EML"],["251","251","Enalapril Maleate Tablets 5mg","Tablets","EML"],["211","211","Etophylline+Theophylline Tablets","Tablets","EML"],["4137","4137","FAMOTIDINE 20 MG TAB","Tablets","EML"],["3294","3294","Fluconazole (Tablet 150 mg)","Tablets","EML"],["279","279","Folic acid Tablet 5 mg","Tablets","EML"],["265","265","Furosemide Tablets 40mg","Tablets","EML"],["4117","4117","GABAPENTIN CAPS IP - 100MG","Tablets","EML"],["1688","1688","Glimepiride 2mg tablets","Tablets","EML"],["1432","1432","Glimepiride Tablet 1 mg","Tablets","EML"],["308","308","Griseofulvin Tablets IP 125 mg","Tablets","EML"],["1230","1230","Hydrochlorothiazide 25mg tablets","Tablets","EML"],["3336","3336","Hyoscine butylbromide (Tablet 10 mg)","Tablets","EML"],["3226","3226","Ibuprofen (Tablet 200 mg)","Tablets","EML"],["3304","3304","Isosorbide dinitrate Tablet 5 mg","Tablets","EML"],["2331","2331","LABETALOL HYDROCHLORIDE TAB IP 100 MG","Tablets","EML"],["2107","2107","Levetiracetam 500mg tablets","Tablets","EML"],["3276","3276","Levofloxacin (Tablet 250 mg)","Tablets","EML"],["2111","2111","Levothyroxine Tablet 25 mcg (Thyroxine Sodium Tablet 25 mcg)","Tablets","EML"],["2335","2335","Levothyroxine Tablet 50 mcg (Thyroxine Sodium Tablet 50 mcg)","Tablets","EML"],["1438","1438","Levothyroxine Tablets 100 mcg","Tablets","EML"],["1162","1162","Loperamide Tab 2mg","Tablets","EML"],["2268","2268","Lorazepam Tablet IP 2mg","Tablets","EML"],["3155_01","3155.01","METFORMIN SR TABLET 1000 mg","Tablets","EML"],["441","441","Metformin Tablets 500mg","Tablets","EML"],["438_01","438.01","Metronidazole Tablets 400mg","Tablets","EML"],["1401","1401","Misoprostol Tablet 200 mcg","Tablets","EML"],["2113","2113","Montelukast 10mg tablet","Tablets","EML"],["1644","1644","Multivitamins Tablets (As per Schedule V ,Therapuetic)","Tablets","EML"],["4119","4119","NAPROXEN SODIUM 500MG","Tablets","EML"],["4124","4124","NIFEDIPINE SUSTAINED RELEASE TAB IP 10 MG","Tablets","EML"],["1896","1896","Nitrofurantoin Tablets 100 mg","Tablets","EML"],["482","482","Norfloxacin Tablets 400mg","Tablets","EML"],["1317","1317","Ondansetron Tablets 4mg","Tablets","EML"],["1319","1319","Pantoprazole Sodium Tab IP 40 MG","Tablets","EML"],["3235","3235","Paracetamol Tablet 650 mg","Tablets","EML"],["525","525","Paracetamol Tablets 500mg","Tablets","EML"],["1167","1167","PHENYTOIN SODIUM TAB IP 100","Tablets","EML"],["4140","4140","PRE AND PROBIOTIC CAPS, DS","Tablets","EML"],["577","577","Prednisolone Tablet 10 mg","Tablets","EML"],["576","576","Prednisolone Tablet 5 mg","Tablets","EML"],["2126","2126","Pregabalin 75mg SR capsule IP","Tablets","EML"],["4144","4144","PROGESTERONE SOFT GELATIN CAPS - 200MG","Tablets","EML"],["3315","3315","Rosuvastatin Tablet 10 mg","Tablets","EML"],["3366","3366","SALBUTAMOL SULPHATE TAB IP 4 MG","Tablets","EML"],["2138","2138","Sitagliptin 50mg tablet","Tablets","EML"],["2140","2140","SODIUM VALPORATE TAB IP 500 MG","Tablets","EML"],["1953","1953","Sodium valporate Tablets 200mg","Tablets","EML"],["4160","4160","SPIRANOLACTONE TAB IP 25 MG","Tablets","EML"],["3311","3311","Telmisartan Tablet IP - 20MG","Tablets","EML"],["1964","1964","Telmisartan Tablet IP 40 mg","Tablets","EML"],["2392","2392","Ticagrelor 90mg Tablet","Tablets","EML"],["1750","1750","Tranexamic Acid Tablets 500mg","Tablets","EML"],["2208","2208","Vildagliptin Tablet 50mg","Tablets","EML"],["711","711","Vitamin A and D Capsules","Tablets","EML"],["1453","1453","Vitamin-B Complex Tab (as per Schedule - V, Therapuetic)","Tablets","EML"],["4012","4012","Vitamin-D 60000 Units Capsule","Tablets","EML"],["2353","2353","ZINC 20MG TAB","Tablets","EML"],["4130","4130","Chlorthalidone Tab BP - 12.5mg","Tablets","EML"],["2198","2198","Ethamsylate Tab. 250mg","Tablets","EML"],["1528","1528","Ofloxacin Tablets IP 200 mg","Tablets","EML"],["4338","4338","Vildagliptin 50mg and Metformin Hydrochloride 500mg Tablet","Tablets","EML"],["37","37","Atenolol Tablet IP 50 mg","Tablets","EML"],["741","741","Chlorpheniramine Tablet IP 4 mg","Tablets","EML"],["3149","3149","Ethinylestradiol Tablet IP 0.01 mg","Tablets","EML"],["3303","3303","Glyceryl Trinitrate Sublingual Tablet 0.5 mg","Tablets","EML"],["3309","3309","Hydrochlorothiazide Tablet 12.5 mg","Tablets","EML"],["4342","4342","Isosorbide dinitrate Tablet IP 5 mg (Sublingual)","Tablets","EML"],["4343","4343","Levonorgestrel Tablet 1.5 mg","Tablets","EML"],["3297","3297","Metoclopramide Tablet 10 mg","Tablets","EML"],["1981","1981","Moxifloxacin Tablet 400 mg","Tablets","EML"],["4345","4345","N Acetyl Cystine Tablet 600 mg/Dispersible","Tablets","EML"],["1930","1930","Ramipril Tablet 5 mg","Tablets","EML"],["2229","2229","Adrenaline Injection 1 mg/ml","Injections","EML"],["1188","1188","Amikacin Injection 100mg","Injections","EML"],["3258","3258","AMOXYCILLIN AND POTASSIUM CLAVULANATE INJ POWDER FOR INJECTION 500 MG + 100 MG","Injections","EML"],["1832","1832","Artesunate Powder for Injection 60 mg","Injections","EML"],["2066","2066","Atropine injection 0.6mg/ml amples","Injections","EML"],["53","53","BUPIVACAINE INJ IP ANHYDROUS BUPIVACAINE HCL 0.5% W/V","Injections","EML"],["1144","1144","Calcium gluconate Injection 100 mg/ml","Injections","EML"],["1527","1527","Cefotaxime Powder for Injection 250mg","Injections","EML"],["1360","1360","Ceftriaxone Injection 1gm","Injections","EML"],["95","95","Ciprofloxacin Injection 200mg","Injections","EML"],["162","162","Compound Sodium Lactate Injection IP IV 500ml (Ringer Lactate)","Injections","EML"],["4154","4154","CYANOCOBALAMINE INJ IP 1000 mcg/ml","Injections","EML"],["221_02","221.02","DEXAMETHASONE SODIUM PHOSPHATE INJ IP (IM/IV USE)","Injections","EML"],["229","229","Dextrose Injection IP 5% (Glucose Injection 5 % )","Injections","EML"],["3339","3339","DEXTROSE INJ IP 25% (Glucose Injection 25 % )","Injections","EML"],["198","198","Diclofenac Injection 25 mg/ml in 3 ml Amp","Injections","EML"],["1171","1171","Etophylline+Theophylline Injection","Injections","EML"],["266","266","Furosemide Injection","Injections","EML"],["294_01","294.01","Gentamicin Injection 40 mg/ml","Injections","EML"],["666","666","Glycopyrrolate Injection 0.2mg/ml in 1ml amp","Injections","EML"],["1300","1300","Hydrocortisone Powder for Injection 100 mg","Injections","EML"],["1125","1125","Hyoscine Butyl Bromide Injection 20 Mg / Ml","Injections","EML"],["1634","1634","Insulin (Soluble) injection","Injections","EML"],["608","608","Iron sucrose Injection 20 mg/ml","Injections","EML"],["1694","1694","Labetalol Injection 5mg/ml in 20ml Ampoules","Injections","EML"],["463","463","Methyl Ergometrine Injection","Injections","EML"],["3295","3295","METOCLOPRAMIDE INJ IP","Injections","EML"],["440","440","METRONIDAZOLE INJ IP 500 MG/100 ML","Injections","EML"],["4125","4125","NORADRENALINE INJ IP 1 MG/ML","Injections","EML"],["1318","1318","Ondansetron Hydrochloride IP Injection 2Mg/Ml","Injections","EML"],["516_01","516.01","Oxytocin Injection 5 Iu / ml 1 ml Amp","Injections","EML"],["1649","1649","Pantoprazole Injection 40mg","Injections","EML"],["579","579","PHENIRAMINE MALEATE INJ IP","Injections","EML"],["752_01","752.01","PHENYTOIN SODIUM INJ USP","Injections","EML"],["1265","1265","Pralidoxime Iodide Inj 25 mg/ml in 20ml Ampoule","Injections","EML"],["1631","1631","Premix Insulin 30:70 Injection (Regular:NPH)","Injections","EML"],["3158","3158","Rabies Human Monoclonal antibody (rDNA) (100 IU/2.5ml, Each ml Contains: Rabies Human Monoclonal Antibody 40 IU)","Injections","EML"],["1681","1681","Rabies Immunoglobulin , Equine Injection 300 IU","Injections","EML"],["1511","1511","Rabies Vaccine Human Use (Cell Culture) IP ID Route (inj ARV)","Injections","EML"],["632","632","Snake venom antiserum Lyophilized polyvalent powder for injection, with 10 ml WFI","Injections","EML"],["2169","2169","Snake venom antiserum Soluble/ liquid polyvalent","Injections","EML"],["3369","3369","Sodium bicarbonate(as per IP) 7.5% w/v","Injections","EML"],["224","224","Sodium Chloride and Dextrose Inj IP 500ml (DNS)","Injections","EML"],["640","640","Sodium Chloride Injection 0.9% IV ( NS 500 ml )","Injections","EML"],["655","655","STERILE WATER FOR INJECTION IP 10 ML","Injections","EML"],["1616","1616","Tetanus Immunoglobin (Human) IP 250 IU","Injections","EML"],["1275_01","1275.01","Tetanus toxoid Vaccine (Absorbed) Inj 0.5ml Amp","Injections","EML"],["2304","2304","Thiamine 100mg Injection","Injections","EML"],["1659","1659","Tranexamic Acid Injection","Injections","EML"],["4156","4156","Vitamin-B Complex Inj (as per Schedule - V, Therapuetic)","Injections","EML"],["1668","1668","Benzoic Acid + Salicylic Acid (Compound Benzoin Ointment)","Ointment","EML"],["739_01","739.01","BETAMETHASONE VALERATE OINTMENT IP","Ointment","EML"],["4108","4108","Clotrimazole Mouth Paint - 1% W/V 15ml bottle","Ointment","EML"],["3317","3317","Clotrimozole Cream IP 2 %","Ointment","EML"],["2209","2209","DICLOFENAC GEL IP 1 % W/W, 30 GM Tube","Ointment","EML"],["2489","2489","Framycetin Skin Cream 1% 100gm","Ointment","EML"],["311","311","GAMMA BENZENE HEXACHLORIDE APPLICATION 1% W/V","Ointment","EML"],["3220","3220","LIGNOCAINE HCL GEL 2% IP, 30 Gms tube","Ointment","EML"],["475","475","Miconazole Cream 2% 30gm tube","Ointment","EML"],["1913","1913","Povidone Iodine Ointment USP 30 gm tube","Ointment","EML"],["4129","4129","POVIDONE IODINE SOLUTION 10% W/V(Paint)","Ointment","EML"],["647","647","Silver Sulphadiazine Cream 1%","Ointment","EML"],["4128","4128","ZINC CREAM IP","Ointment","EML"],["4339","4339","Benzoyl Peroxide Gel IP 5%","Ointment","EML"],["4341","4341","Gum Paint (Tannic Acid)","Ointment","EML"],["4346","4346","Petroleum Jelly 100%","Ointment","EML"],["2239","2239","Cholecalciferol 60000 IU Sachets","Powders","EML"],["4107","4107","CLOTRIMAZOLE DUSTING POWDER - 1% W/W","Powders","EML"],["4111","4111","Neomycin Powder (5 mg) Bacitracin (250 IU) with Sulphacetamide (60mg) ,10 gm","Powders","EML"],["513_01","513.01","Oral Rehydration Salts(ORS)","Powders","EML"],["1200","1200","Albendazole Suspension","Syrup","EML"],["1614","1614","Ambroxal Syrup 60ml 30mg/5ml","Syrup","EML"],["3260","3260","Amoxicillin (A) + Clavulanic acid (B) (5 ml Dry Syrup 125 mg (A) + 31.25 (b)/5 ml)","Syrup","EML"],["8_1","8.1","Amoxicillin Oral Suspension 125mg/5ml in 30ml","Syrup","EML"],["3265","3265","Cefixime Oral Suspension IP (Oral liquid 50 mg/5 ml)","Syrup","EML"],["4006_6","4006.6","Cefpodoxime Proxetil Syrup 50mg/5 ml,30 ml Bottle","Syrup","EML"],["4106","4106","CEPHALEXIN SYRUP, 125MG/5ml, 60ML Bottle","Syrup","EML"],["4112","4112","Cetirizine Syrup 30 ml","Syrup","EML"],["98","98","Co-trimoxazole Oral Suspension","Syrup","EML"],["4147","4147","Dextromethorphan Syrup 60 ml","Syrup","EML"],["3255","3255","Diethylcarbamazine (Oral liquid 120 mg/5 ml)","Syrup","EML"],["4113","4113","DIPHENHYDRAMINE ORAL SOLUTION BP 12.5mg, 100ml bottle","Syrup","EML"],["3298","3298","Ferrous salt (A) + Folic acid (B) (Oral liqiud 20 mg elemental iron (A) + 100 mcg (B)/ml)","Syrup","EML"],["4114","4114","FEXOFENADINE SYRUP 30MG /5ML","Syrup","EML"],["2204","2204","Ibuprofen Oral Liquid","Syrup","EML"],["2211_01","2211.01","IRON DROPS 25mg /ml, 10ml bottle","Syrup","EML"],["1637","1637","LACTULOSE SOLUTION USP 200 ML","Syrup","EML"],["4148","4148","Levosalbutamol Syrup , 100 ml","Syrup","EML"],["4139","4139","Liquid Paraffin + Milk of Magnesia + Sodium Picosulphate Suspension ,100 ml bottle","Syrup","EML"],["2205","2205","METRONIDAZOLE BENZOATE ORAL SUSPENSION IP 100 MG / 5 ML, 60 ML","Syrup","EML"],["2223","2223","Multivitamin drops (As Per Schedule V, Therapuetic)","Syrup","EML"],["1708","1708","Paracetamol drops 100mg /ml, 10 ml with Dropper","Syrup","EML"],["3231","3231","Paracetamol (Drops 125mg/ml)","Syrup","EML"],["1701","1701","PARACETAMOL PAEDIATRIC SYRUP IP 125MG/5ML, 60ML","Syrup","EML"],["3230","3230","Paracetamol Solution (250mg/5ml)","Syrup","EML"],["4115","4115","Pheniramine Maleate Syrup 3 mg /1ml,60 ml","Syrup","EML"],["3249","3249","Phenytoin (Syrup 125 mg/5 ml)","Syrup","EML"],["2290","2290","Potassium chloride Oral liquid , 200 ml","Syrup","EML"],["1370","1370","Vitamin A Oral liquid 100000 IU/ml","Syrup","EML"],["4155","4155","VITAMIN D3 DROPS - 400 IU/0.5ML OR 1ML","Syrup","EML"],["4100","4100","ZINC SYRUP 20 MG/5ML","Syrup","EML"],["3233","3233","Paracetamol Suppository 170 Mg","Others","EML"],["123","123","Ciprofloxacin 0.3% Eye Drops","Others","EML"],["1426","1426","CLOTRIMAZOLE EAR DROPS - 1% W/V","Others","EML"],["4152","4152","OFLOXACIN OPHTHALMIC SOLUTION IP 0.3% W/W","Others","EML"],["2226","2226","Saline Nasal drops","Others","EML"],["4135","4135","POVIDONE IODINE GARGLE, 2% W/V","Others","EML"],["3319","3319","Povidone Iodine Solution 5% 450 ml in 500 ml Bottle, 1 X 20","Others","EML"],["1656","1656","SALBUTAMOL NEBULIZER SOLUTION BP 5 MG/ML","Others","EML"],["2217_02","2217.02","Alcohol based Hand sanitizer (WHO Formula) 500 ML Bottle","Others","EML"],["303","303","GENTAMICIN EYE DROPS IP 0.3% W/V","Others","EML"],["1623","1623","Chloramphenicol Eye Drops 0.5 % W/V","Others","EML"],["4335","4335","Disodium Hydrogen Citrate Syrup, 100 ml","Others","EML"],["3322","3322","Coal Tar Solution 5%","Others","EML"],["3327","3327","Ethyl Alcohol (denatured)) Solution 70%","Others","EML"],["2605","2605","Moxifloxacin Eye Drops - 0.5%","Others","EML"],["1454","1454","Xylometazoline, Nasal drops 0.1 %","Others","EML"],["4134","4134","CARBAMIDE PEROXIDE (DEWAX) DROPS","Others","EML"],["3354","3354","CARBOXY METHYL CELLULOSE EYE DROPS - 1% W/V","Others","EML"],["4326","4326","Boro-Spirit Ear Drop","Others","EML"],["2193","2193","Aceclofenac 100mg Tab","Tablets","AML"],["4211","4211","Acetyl Salicylic acid Tab, 150mg ,IP,10 X 10 Or 50 X 10 Blister With Aluminium Foil Pack","Tablets","AML"],["4171","4171","Acyclovir Dispersible Tab IP 200mg","Tablets","AML"],["1691","1691","Acyclovir Tablets 400mg","Tablets","AML"],["4210","4210","AMLODIPINE + TELMISATRAN (5 MG + 40 MG)","Tablets","AML"],["4174","4174","Ampicillin Cap IP 250mg","Tablets","AML"],["3374","3374","Calcium Carbonate Tablet 500mg","Tablets","AML"],["4175","4175","Cefixime Tab IP 400mg","Tablets","AML"],["4179","4179","Clotrimazole Vaginal Tab IP 500mg","Tablets","AML"],["4006","4006","Dexamethasone 4 Mg Tablet","Tablets","AML"],["4162","4162","DICLOFENAC SODIUM PROLONGED RELEASE / Sustained release TAB IP 100 MG","Tablets","AML"],["4180","4180","Doxycycline Tab 100mg DT","Tablets","AML"],["2088","2088","Febuxostat 40mg Tablet","Tablets","AML"],["1703","1703","Ferrous salt (A) 45mg + Folic acid (B) 400mcg","Tablets","AML"],["278","278","Ferrous salt (A) + Folic acid (B) Tablet [100 mg elemental iron (A) + 500 mcg (B)]","Tablets","AML"],["3214_01","3214.01","Fexofenadine Tablets 120mg","Tablets","AML"],["4182","4182","FURAZOLIDONE TAB 100 MG","Tablets","AML"],["4164","4164","GABAPENTIN TAB 300MG","Tablets","AML"],["299","299","Glibenclamide Tablets IP 5mg","Tablets","AML"],["2097","2097","Hydroxy Chloroquine Tab IP 200mg","Tablets","AML"],["3241","3241","Levocetirizine dihydrochloride 2.5 mg +Montelukast 5 mg dispersible table","Tablets","AML"],["2216","2216","Levocetrizine Tablet 5mg","Tablets","AML"],["3227","3227","Mefenamic acid (Capsule 250 mg)","Tablets","AML"],["4263","4263","METFORMIN + GLIMIPIRIDE (500 MG + 1 MG)","Tablets","AML"],["4285","4285","METHYLCOBALAMINE TAB IP 500 MCG","Tablets","AML"],["3145","3145","Methylprednisolone IP (Tablet 8 mg)","Tablets","AML"],["3307","3307","Metoprolol (CR Tablet 50 mg)","Tablets","AML"],["1642","1642","Metronidazole Tablet 200 mg","Tablets","AML"],["4188","4188","NORFLOXACIN DISPERSIBLE TABLETS- 100MG","Tablets","AML"],["4264","4264","NORGESTREL WITH ETHINYLESTRADIOL TAB IP","Tablets","AML"],["2191","2191","Phenobarbitone tablets 30mg","Tablets","AML"],["2127","2127","Pregabalin SR 75mg + Methylcobalamin 1500mcg tablets","Tablets","AML"],["1519","1519","Primaquine 7.5mg Tablets","Tablets","AML"],["4325","4325","PYRIDOXINE TAB 40 MG","Tablets","AML"],["4254","4254","RABEPERAZOLE TAB IP 20 MG","Tablets","AML"],["2440","2440","Riboflavin 5mg Tablet","Tablets","AML"],["1325","1325","Serratiopeptidase Tab IP 10mg","Tablets","AML"],["4012_01","4012.01","Tab. Vitamin B Complex with Zinc (as per Schedule - V, Therapuetic)","Tablets","AML"],["4221","4221","TELMISARTAN + HYDROCHLOROTHIAZIDE (40 MG + 12.5 MG)","Tablets","AML"],["4169","4169","Thiocolchicoside Capsule IP 4 MG","Tablets","AML"],["4190","4190","TINIDAZOLE TAB IP - 500MG","Tablets","AML"],["4256","4256","URSODEOXYCHOLIC ACID TAB IP 150 MG","Tablets","AML"],["1479","1479","Acyclovir Powder for Injection 250 mg","Injections","AML"],["1189","1189","Amikacin Injection 500mg, 2ml vial","Injections","AML"],["2202","2202","Aminophylline Inj. 25mg/ml IP, 10ml vial","Injections","AML"],["1355","1355","Cefotaxime Injection 1gm","Injections","AML"],["3034","3034","Ceftriaxone (Powder for Injection 250 mg)","Injections","AML"],["2322","2322","Cloxacillin Injection 250mg","Injections","AML"],["1215","1215","Dicyclomine Injection 10mg/ml","Injections","AML"],["4282","4282","Ferric carboxymaltose inj. 500mg / 10ml Vial","Injections","AML"],["3221","3221","Lignocaine (A) + Adrenaline (B) (Injection 1% (A) + 1:200000 (5 mcg/ml) (B) Injection 2% (A) + 1:200000 (5 mcg/ml) (B))","Injections","AML"],["409_01","409.01","Lignocaine hydrochloride Injection 2% , 30ml","Injections","AML"],["4284","4284","MENADIONE SODIUM BISULPHITE INJ IP (VITAMIN- K3 INJECTION,1 Mg/ML)","Injections","AML"],["4291","4291","NEOSTIGMINE METHYL SULPHATE INJ IP 0.5MG/ML 1ML AMP","Injections","AML"],["2119","2119","Paracetamol Infusion 10mg/ml","Injections","AML"],["3232","3232","PARACETAMOL INJ 150 MG / ML","Injections","AML"],["3301","3301","PHYTOMENADIONE INJECTION IP (VITAMIN K1 INJ)","Injections","AML"],["4318","4318","Sodium Chloride IP Inj 0.9% W/ V 100ml FFS/BFS Bottle ( NS 100 ml)","Injections","AML"],["2083","2083","Antacid Gel / Dried Aluminium Hydroxide Gel 600mg +Magnesium Hydroxide 300mg +Simethicone 25mg +Oxetacaine BP 10mg per 5ml syrup , 200ml","Ointment","AML"],["73","73","Benzyl Benzoate Application IP 25%W/V,","Ointment","AML"],["2214","2214","Calamine lotion , 60 ml","Ointment","AML"],["4178","4178","Clotrimazole Topical Lotion - 1% W/V 30 ml","Ointment","AML"],["4227","4227","KETOCONAZOLE - TOPICAL / LOTION 2%","Ointment","AML"],["2498","2498","Mometasone Furoate Ointment IP","Ointment","AML"],["4239","4239","Mupirocin Ointment / Cream 2% 5 gms tube","Ointment","AML"],["1892","1892","Neomycin ointment 0.5% w/v 30gm","Ointment","AML"],["1650","1650","Permethrin Cream 5%","Ointment","AML"],["1682_01","1682.01","Salicylic acid Ointment 6%","Ointment","AML"],["4240","4240","SILVER SULFADIAZINE +CHLORHEXIDINE OINTMENT","Ointment","AML"],["4229","4229","Sodium Fusidate Cream 2% 10 gm","Ointment","AML"],["4230","4230","TRIAMCINOLONE ACETONIDE OINTMENT - 0.1%","Ointment","AML"],["2137","2137","FORMOTEROL+BUDESONIDE 200MCG ROTACAPS","Powders","AML"],["4274","4274","FORMOTEROL+BUDESONIDE 400MCG ROTACAPS","Powders","AML"],["4315","4315","RESOMOL POWDER( ORS )","Powders","AML"],["3279","3279","Acyclovir (Oral liquid 400 mg/5 ml),60ml","Syrup","AML"],["3257","3257","Amoxicillin Oral Liquid 250 mg/5 ml , 60ml","Syrup","AML"],["3269","3269","Azithromycin Liquid/Suspension 200mg/5ml , 30 ml","Syrup","AML"],["4269","4269","Bromhexine Elixir","Syrup","AML"],["3358","3358","Budesonide Respules 0.50 mg /2ml","Syrup","AML"],["4310","4310","Calcium and Phosporus Syrup 60ml bottle","Syrup","AML"],["3263","3263","Cefadroxil (Oral liquid 125 mg/5 ml) , 30ml","Syrup","AML"],["4006_5","4006.5","Cefpodoxime Proxetil Syrup 100 MG /5ML","Syrup","AML"],["1754","1754","Chlorbutol 5% + Benzocaine 2.7% + Turpentine Oil 15% + Paradichloro Benzene 2% Ear Drops, 5ml","Syrup","AML"],["1625","1625","Chloroquine Syrup 60 ml","Syrup","AML"],["3271","3271","Ciprofloxacin Oral liquid 250 mg/5ml","Syrup","AML"],["1151","1151","Domperidone Oral liquid / oral suspension 1mg/ml,30 ml","Syrup","AML"],["743","743","Furazolidone Oral Suspension, 60 ml","Syrup","AML"],["4287","4287","Glycerol 98% w/v 500ml","Syrup","AML"],["2255","2255","HPMC 0.3% in 10ml eye drops (Lubricating drops)","Syrup","AML"],["4207","4207","HYDROXY ETHYL STARCH SOLUTION","Syrup","AML"],["4195","4195","Levocetrizine Syrup ,30 ml","Syrup","AML"],["4279","4279","LEVOSALBUTAMOL RESPULES 0.63mg","Syrup","AML"],["1863","1863","LIGNOCAINE TOPICAL 10% SPRAY","Syrup","AML"],["2377","2377","Liquid Paraffin 60 ML","Syrup","AML"],["3229","3229","Mefenamic acid (Oral liquid 100 mg/5 ml)","Syrup","AML"],["1702","1702","Ofloxacin Suspension, 60 ml","Syrup","AML"],["1647","1647","Ondansetron Oral Liquid 2mg/5ml in 30 ml","Syrup","AML"],["4243","4243","Para dichlorobenzene 2% , Benzocaine 2.7% , Chlorbutol 5%, and Turpentine oil 15% Ear Drop 10ml","Syrup","AML"],["4199_01","4199.01","PHENOBARBITONE SYRUP - 20MG/5ML,100ml","Syrup","AML"],["636","636","Salbutamol Sulphate Syrup IP","Syrup","AML"],["4319","4319","SODIUM CHLORIDE NASAL DROPS","Syrup","AML"],["2391","2391","Sodium Valporate Oral liquid 200mg/5ml ,60 ml","Syrup","AML"],["3331","3331","XYLOMETAZOLINE HYDROCHLORIDE NASAL DROPS IP 0.05%","Syrup","AML"],["4248","4248","Bacillus Clausii Spores","Others","AML"],["3361","3361","Budesonide (A) 200 mcg + Formoterol (B) 6 mcg (Inhaler)","Others","AML"],["2316","2316","Budesonide Metered Dose Inhaler 100 mcg/dose","Others","AML"],["3362","3362","FORMOTEROL+ BUDESONIDE 400MCG INHALER","Others","AML"],["4276","4276","LEVO SALBUTAMOL AND IPRATROPIUM BROMIDE RESPIRATOR","Others","AML"]];
+const D={};DRUGS.forEach(x=>D[x[0]]={id:x[0],code:x[1],name:x[2],form:x[3],type:x[4]});
+const useFB=FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.apiKey!=="PASTE"&&FIREBASE_CONFIG.databaseURL;
+let S={stock:{},issues:{},receipts:{},barcodes:{},extra:{},pack:{},adjust:{},low:5},root=null;
+const $=i=>document.getElementById(i);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const stk=id=>+(S.stock[id]||0);
+const LOW=()=>+(S.low??5);
+
+/* ---------- data layer ---------- */
+function load(){const j=localStorage.getItem('pdir_mpb');if(j)S=Object.assign(S,JSON.parse(j))}
+function saveLocal(){localStorage.setItem('pdir_mpb',JSON.stringify(S));renderAll()}
+function init(){
+ if(useFB){firebase.initializeApp(FIREBASE_CONFIG);root=firebase.database().ref('daily-issue-register-mpbanjara');
+  root.on('value',s=>{const v=s.val()||{};S={stock:v.stock||{},issues:v.issues||{},receipts:v.receipts||{},barcodes:v.barcodes||{},extra:v.extra||{},pack:v.pack||{},adjust:v.adjust||{},low:v.low??5};renderAll()});
+  $('mode').textContent='☁ Online (Firebase)';
+ }else{load();$('mode').textContent='💾 Local mode (this device only)';renderAll()}
+}
+function adj(id,q){ // change stock by q
+ if(useFB)root.child('stock/'+id).transaction(c=>(c||0)+q);else S.stock[id]=stk(id)+q}
+function addIssues(date,pat,lines){
+ const g='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),t=Date.now();
+ lines.forEach((l,n)=>{const k='i'+(t+n).toString(36)+Math.random().toString(36).slice(2,4),rec={id:l.id,q:l.q,t:t+n,g:g};if(pat)rec.p=pat;
+  if(useFB)root.child('issues/'+date+'/'+k).set(rec);else{(S.issues[date]=S.issues[date]||{})[k]=rec}
+  adj(l.id,-l.q)});
+ if(!useFB)saveLocal()}
+function delIssue(date,k){const r=S.issues[date][k];
+ if(useFB)root.child('issues/'+date+'/'+k).remove();else delete S.issues[date][k];
+ adj(r.id,r.q);if(!useFB)saveLocal()}
+function addReceipt(id,q,batch,exp,date){
+ const k='r'+Date.now().toString(36),rec={id,q,batch,exp,date,t:Date.now()};
+ if(useFB)root.child('receipts/'+k).set(rec);else S.receipts[k]=rec;
+ adj(id,q);if(!useFB)saveLocal()}
+function mapBarcode(code,id){const c=code.replace(/[.#$\[\]\/]/g,'_');if(useFB)root.child('barcodes/'+c).set(id);else{S.barcodes[c]=id;saveLocal()}}
+function saveLow(){const v=+$('lowv').value||0;if(useFB)root.child('low').set(v);else{S.low=v;saveLocal()}}
+
+/* ---------- ui helpers ---------- */
+const tabs=[['issue','Issue'],['stock','Stock'],['recv','Receive'],['rep','Reports'],['hist','History'],['set','Settings']];
+$('nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
+function go(t){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==='t-'+t));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='issue')$('isearch').focus()}
+function closeM(i){$(i).classList.remove('on')}
+function find(q,max=25){q=q.trim().toLowerCase();if(!q)return[];
+ const w=q.split(/\s+/);return DRUGS.filter(x=>{const s=(x[2]+' '+x[1]).toLowerCase();return w.every(a=>s.includes(a))}).slice(0,max).map(x=>D[x[0]])}
+function stClass(id){return stk(id)<=LOW()?'low':'ok'}
+function resList(arr,fn){return arr.length?arr.map(d=>`<div class="item" onclick="${fn}('${d.id}')"><div>${esc(d.name)}<br><small>${d.code} · ${d.form} · ${d.type}</small></div><div class="q ${stClass(d.id)}">${stk(d.id)}</div></div>`).join(''):'<div class="muted" style="padding:8px">No drug found</div>'}
+
+/* ---------- issue ---------- */
+let qMode=null,qDrug=null,cart=[];
+function pickIssue(id){qMode='issue';qDrug=id;openQ('Add to patient list',id)}
+function pickRecv(id){qMode='recv';qDrug=id;openQ('Receive / add stock',id)}
+function openQ(title,id){const d=D[id];$('qname').textContent=d.name;$('qinfo').textContent=title+' · Stock now: '+stk(id);
+ $('qextra').innerHTML=qMode==='recv'?'<input id="qb" placeholder="Batch no. (optional)" style="margin-top:8px"><input id="qe" type="date" style="margin-top:8px"><div class="muted">Expiry date (optional)</div>':'';
+ $('qty').value='';$('qm').classList.add('on');setTimeout(()=>$('qty').focus(),50)}
+$('qok').onclick=()=>{const q=Math.floor(+$('qty').value);if(!(q>0)){alert('Enter quantity');return}
+ if(qMode==='issue'){const ex=cart.find(c=>c.id===qDrug);if(ex)ex.q+=q;else cart.push({id:qDrug,q});renderCart();
+  closeM('qm');$('isearch').value='';$('ires').innerHTML='';$('isearch').focus()}
+ else{addReceipt(qDrug,q,($('qb')||{}).value||'',($('qe')||{}).value||'',today());closeM('qm');$('rsearch').value='';$('rres').innerHTML=''}};
+$('qty').addEventListener('keydown',e=>{if(e.key==='Enter')$('qok').click()});
+function renderCart(){$('cartcard').style.display=cart.length?'':'none';
+ $('cart').innerHTML=cart.map((c,i)=>`<div class="item" style="cursor:default"><div>${esc(D[c.id].name)}<br><small>Stock ${stk(c.id)}</small></div><div class="q"><button class="b o" style="padding:3px 9px" onclick="cartStep(${i},-1)">−</button> ${c.q} <button class="b o" style="padding:3px 9px" onclick="cartStep(${i},1)">+</button> <button class="b r" style="padding:3px 8px" onclick="cart.splice(${i},1);renderCart()">✕</button></div></div>`).join('')}
+function cartStep(i,d){const c=cart[i],st=packOf(c.id);c.q+=d*st;if(c.q<=0)cart.splice(i,1);renderCart()}
+function clearCart(){cart=[];renderCart()}
+function saveCart(){if(!cart.length)return;const over=cart.filter(c=>c.q>stk(c.id));
+ if(over.length&&!confirm('Stock is less than the quantity for: '+over.map(c=>D[c.id].name).join(', ')+'. Save anyway?'))return;
+ addIssues($('idate').value,$('ipat').value.trim(),cart);cart=[];$('ipat').value='';renderCart();$('isearch').focus()}
+$('isearch').addEventListener('input',e=>$('ires').innerHTML=resList(find(e.target.value),'pickIssue'));
+$('isearch').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value.trim();if((/^[\w\-]{5,}$/.test(v)&&/\d/.test(v)||/^D[\w.\-]+$/.test(v))&&!find(v).length)handleCode(v)}});
+$('rsearch').addEventListener('input',e=>$('rres').innerHTML=resList(find(e.target.value),'pickRecv'));
+$('idate').value=today();$('idate').onchange=renderIssue;
+function renderIssue(){const d=$('idate').value,o=S.issues[d]||{};$('ilabel').textContent=d;
+ const grp={};Object.keys(o).forEach(k=>{const r=o[k],g=r.g||k;(grp[g]=grp[g]||{p:r.p||'',t:r.t||0,items:[]}).items.push([k,r])});
+ const gs=Object.keys(grp).sort((a,b)=>grp[b].t-grp[a].t);
+ $('ilist').innerHTML=gs.length?gs.map(g=>{const G=grp[g];return `<div style="border:1px solid #dde;border-radius:6px;margin-bottom:8px;padding:6px"><div class="row" style="margin:0 0 4px"><b>${esc(G.p||'Patient')}</b><button class="b o s np" style="padding:3px 8px" onclick="slip('${d}','${g}')">🖨 Slip</button></div>`+G.items.map(([k,r])=>{const x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}</div><div class="q">${r.q} <button class="b r" style="padding:3px 8px" onclick="if(confirm('Delete this entry? Stock will be restored.'))delIssue('${d}','${k}')">✕</button></div></div>`}).join('')+'</div>'}).join(''):'<div class="muted">Nothing issued yet for this date.</div>'}
+function slip(d,g){const o=S.issues[d]||{};const it=Object.keys(o).filter(k=>(o[k].g||k)===g).map(k=>o[k]);if(!it.length)return;
+ const w=window.open('','_blank');w.document.write(`<html><body style="font-family:Arial;padding:16px"><h3 style="text-align:center">PHC MP Banjara<br>Medicine Issue Slip</h3><p>Date: ${d}<br>Patient: ${esc(it[0].p||'')}</p><table border="1" cellpadding="5" style="border-collapse:collapse;width:100%"><tr><th>#</th><th>Drug</th><th>Qty</th></tr>${it.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(D[r.id]?D[r.id].name:r.id)}</td><td>${r.q}</td></tr>`).join('')}</table></body></html>`);w.document.close();w.print()}
+
+/* ---------- barcode ---------- */
+let pendCode=null;
+const packOf=id=>{const v=(S.pack||{})[id];return v>0?v:(/tablet|capsule/i.test((D[id]||{}).form||'')?10:1)};
+let autoScan=localStorage.getItem('autoscan_mpb')!=='0';
+function setAuto(v){autoScan=v;localStorage.setItem('autoscan_mpb',v?'1':'0')}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator();o.frequency.value=1000;o.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},90)}catch(e){}}
+function toast(t){let e=$('toast');if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b2733;color:#fff;padding:10px 16px;border-radius:8px;z-index:40;font-size:14px;max-width:90%';document.body.appendChild(e)}
+ e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)}
+function scanPick(id){if(!autoScan){pickIssue(id);return}
+ const q=packOf(id),ex=cart.find(c=>c.id===id);if(ex)ex.q+=q;else cart.push({id,q});renderCart();beep();
+ toast('✔ '+D[id].name+'  +'+q);$('isearch').value='';$('ires').innerHTML='';$('isearch').focus()}
+function handleCode(code){const mm=/^D(.+)$/.exec(code.trim());if(mm&&!S.barcodes[code.replace(/[.#$\[\]\/]/g,'_')]){const id=byCode()[mm[1]];if(id){scanPick(id);return}}
+ const c=code.replace(/[.#$\[\]\/]/g,'_'),id=S.barcodes[c];
+ if(id&&D[id]){scanPick(id)}
+ else{pendCode=code;$('pcode').textContent='Code: '+code;$('psearch').value='';$('pres').innerHTML='';$('pm').classList.add('on');setTimeout(()=>$('psearch').focus(),50)}}
+$('psearch').addEventListener('input',e=>$('pres').innerHTML=resList(find(e.target.value),'pickMap'));
+function pickMap(id){mapBarcode(pendCode,id);closeM('pm');scanPick(id)}
+let stream=null,h5=null,scanning=false,camLast='',camTs=0,camN=0;
+function resolveCode(code){const mm=/^D(.+)$/.exec(code.trim());const k=code.replace(/[.#$\[\]\/]/g,'_');if(S.barcodes[k]&&D[S.barcodes[k]])return S.barcodes[k];if(mm)return byCode()[mm[1]]||null;return null}
+function onCamCode(c){const now=Date.now();
+ if(!autoScan){closeScan();handleCode(c);return}
+ if(c===camLast&&now-camTs<1200){camTs=now;return} // same strip still in view
+ camLast=c;camTs=now;const id=resolveCode(c);
+ if(id){scanPick(id);camN++;$('smsg').textContent='Scanned '+camN+' · point at next strip, tap Done when finished'}
+ else{closeScan();handleCode(c)}}
+async function openScan(){camLast='';camTs=0;camN=0;$('sm').classList.add('on');$('smsg').textContent='Point camera at the barcode…';scanning=true;
+ try{
+  if('BarcodeDetector' in window){const det=new BarcodeDetector();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+   const v=$('vid');v.style.display='block';$('reader').style.display='none';v.srcObject=stream;await v.play();
+   const loop=async()=>{if(!scanning)return;try{const r=await det.detect(v);if(r.length){onCamCode(r[0].rawValue)}}catch(e){}requestAnimationFrame(loop)};loop();
+  }else{await new Promise((res,rej)=>{if(window.Html5Qrcode)return res();const s=document.createElement('script');s.src='https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+   $('vid').style.display='none';$('reader').style.display='block';h5=new Html5Qrcode('reader');
+   await h5.start({facingMode:'environment'},{fps:10,qrbox:250},c=>onCamCode(c))}
+ }catch(e){$('smsg').textContent='Camera not available. Allow camera permission, or use a USB scanner / search by name.'}}
+function closeScan(){scanning=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+ if(h5){h5.stop().catch(()=>{}).then(()=>{try{h5.clear()}catch(e){}});h5=null}$('sm').classList.remove('on')}
+
+/* ---------- stock ---------- */
+[...new Set(DRUGS.map(x=>x[3]))].forEach(f=>$('sform').insertAdjacentHTML('beforeend',`<option>${f}</option>`));
+['ssearch','sform','sfilter'].forEach(i=>$(i).addEventListener('input',renderStock));
+function renderStock(){const q=$('ssearch').value.trim().toLowerCase(),f=$('sform').value,m=$('sfilter').value;
+ const a=DRUGS.filter(x=>(!q||(x[2]+' '+x[1]).toLowerCase().includes(q))&&(!f||x[3]===f)&&(m!=='in'||stk(x[0])>0)&&(m!=='low'||stk(x[0])<=LOW()));
+ $('slist').innerHTML=`<div class="muted">${a.length} drugs</div>`+a.slice(0,200).map(x=>{const d=D[x[0]];return `<div class="item" onclick="editStock('${d.id}')"><div>${esc(d.name)}<br><small>${d.code} · ${d.form}</small></div><div class="q ${stClass(d.id)}">${stk(d.id)} ✎</div></div>`}).join('')+(a.length>200?'<div class="muted">Showing first 200 – search to narrow.</div>':'')}
+let skId=null;
+function editStock(id){skId=id;$('skname').textContent=D[id].name;$('skinfo').textContent='Current stock: '+stk(id);$('skq').value=stk(id);$('skp').value=packOf(id);$('sk').classList.add('on');setTimeout(()=>{$('skq').focus();$('skq').select()},50)}
+function saveStock(){if($('skq').value===''){alert('Enter stock count');return}const v=Math.floor(+$('skq').value);if(!(v>=0)){alert('Invalid count');return}
+ const from=stk(skId),log={id:skId,from,to:v,date:today(),t:Date.now()};
+ const pk=Math.floor(+$('skp').value)||0;
+ if(pk>0&&pk!==packOf(skId)){if(useFB)root.child('pack/'+skId).set(pk);else{(S.pack=S.pack||{})[skId]=pk}}
+ if(from===v){if(!useFB)saveLocal();closeM('sk');return}
+ if(useFB){const k='a'+Date.now().toString(36);const u={};u['stock/'+skId]=v;u['adjust/'+k]=log;root.update(u)}
+ else{S.stock[skId]=v;(S.adjust=S.adjust||{})['a'+Date.now().toString(36)]=log;saveLocal()}
+ closeM('sk')}
+function renderRecv(){const ks=Object.keys(S.receipts).sort((a,b)=>S.receipts[b].t-S.receipts[a].t).slice(0,40);
+ $('rlist').innerHTML=ks.length?ks.map(k=>{const r=S.receipts[k],x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}<br><small>${r.date||''}${r.batch?' · Batch '+esc(r.batch):''}${r.exp?' · Exp '+r.exp:''}</small></div><div class="q ok">+${r.q} <button class="b o" style="padding:3px 8px" onclick="editRecv('${k}')">✎</button> <button class="b r" style="padding:3px 8px" onclick="delRecv('${k}')">✕</button></div></div>`}).join(''):'<div class="muted">No receipts yet.</div>'}
+let editK=null;
+function editRecv(k){const r=S.receipts[k];if(!r)return;editK=k;$('ename').textContent=D[r.id]?D[r.id].name:r.id;$('eq').value=r.q;$('eb').value=r.batch||'';$('ee').value=r.exp||'';$('ed').value=r.date||'';$('em').classList.add('on')}
+function saveEditRecv(){const r=S.receipts[editK];if(!r)return;const q=Math.floor(+$('eq').value);if(!(q>=0)||$('eq').value===''){alert('Enter quantity');return}
+ const upd={q,batch:$('eb').value.trim(),exp:$('ee').value,date:$('ed').value||r.date},diff=q-r.q;
+ if(useFB)root.child('receipts/'+editK).update(upd);else Object.assign(r,upd);
+ if(diff)adj(r.id,diff);if(!useFB)saveLocal();closeM('em')}
+function delRecv(k){const r=S.receipts[k];if(!r)return;if(!confirm('Delete this received entry? Stock will reduce by '+r.q+'.'))return;
+ if(useFB)root.child('receipts/'+k).remove();else delete S.receipts[k];adj(r.id,-r.q);if(!useFB)saveLocal()}
+/* ---------- e-Aushadhi import ---------- */
+function parseStockPages(pages){ // pages: [[{s,x,top}]] -> [{code,name,form,q}]
+ const out=[];let exp=1;
+ pages.forEach(items=>{
+  const cand=items.filter(i=>/^\d{1,3}$/.test(i.s)&&i.x>40&&i.x<82).sort((a,b)=>a.top-b.top);
+  const an=[];cand.forEach(i=>{if(+i.s===exp){an.push(i);exp++}});
+  // name blocks: lines in the name column, each block ends with a line ending in [X] (e.g. [525][U])
+  const lines=items.filter(i=>i.x>=66&&i.x<200&&!an.includes(i)&&i.top>an.length&&(!an.length||i.top>an[0].top-45)).sort((a,b)=>a.top-b.top||a.x-b.x);
+  const blocks=[];let cur=[];
+  lines.forEach(l=>{cur.push(l);if(/\[[A-Za-z]\]$/.test(l.s)){blocks.push(cur);cur=[]}});
+  const used=new Set();
+  an.forEach((a,k)=>{
+   const top=k?(an[k-1].top+a.top)/2:a.top-40,bot=k+1<an.length?(a.top+an[k+1].top)/2:a.top+40;
+   const band=items.filter(i=>i.top>=top&&i.top<bot);
+   let bi=-1,bd=1e9;blocks.forEach((b,n)=>{if(used.has(n))return;const c=b.reduce((t,l)=>t+l.top,0)/b.length,d=Math.abs(c-a.top);if(d<bd){bd=d;bi=n}});
+   let nm='',code=null;
+   if(bi>=0&&bd<40){used.add(bi);nm=blocks[bi].map(l=>l.s).join(' ').replace(/\s+/g,' ').trim();
+    const re=/\[([A-Za-z0-9.]+)\]\s*\[[A-Za-z]\]/g;let m;while((m=re.exec(nm)))code=m[1]}
+   if(!code){const c=band.find(i=>/^\d+(\.\d+)?$/.test(i.s)&&i.x>=190&&i.x<=245);if(c)code=c.s}
+   const qs=band.filter(i=>/^\d+\.\d{2}$/.test(i.s)).sort((p,q)=>p.x-q.x);
+   if(code&&qs.length)out.push({code,name:(nm.replace(/\s*\[[^\]]*\]\s*\[[A-Za-z]\]\s*$/,'').trim()||('Item '+code)),form:'',q:parseFloat(qs[qs.length-1].s)});
+  })});
+ return out}
+async function loadPdfJs(){if(window.pdfjsLib)return;await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+let impRows=[];
+async function onImportFile(f){if(!f)return;$('imsg').textContent='Reading PDF…';
+ try{await loadPdfJs();const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;const pages=[];
+  for(let n=1;n<=pdf.numPages;n++){const pg=await pdf.getPage(n),h=pg.view[3],tc=await pg.getTextContent();
+   pages.push(tc.items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],top:h-i.transform[5]})))}
+  impRows=parseStockPages(pages);
+  if(!impRows.length){$('imsg').textContent='No stock rows found. Use the "Stock In Hand Report" PDF.';return}
+  showImport()}catch(e){$('imsg').textContent='Could not read this PDF: '+(e.message||e)}}
+const byCode=()=>{const m={};DRUGS.forEach(x=>{if(!m[x[1]])m[x[1]]=x[0]});return m};
+function showImport(){const bc=byCode();let ok=0,nw=0,tot=0;impRows.forEach(r=>{tot+=r.q;bc[r.code]?ok++:nw++});
+ $('imsg').textContent='';
+ $('ibody').innerHTML=`<p><b>${impRows.length}</b> items found in report (total qty ${tot}).<br>✔ ${ok} match your drug list<br>➕ ${nw} other items (consumables etc.) – will be added to the list</p>
+ <label><input type="radio" name="imode" value="rep" checked> <b>Replace</b> stock with report (drugs not in report become 0)</label><br>
+ <label><input type="radio" name="imode" value="add"> <b>Add</b> report quantities to current stock</label>
+ <div class="row" style="margin-top:10px"><button class="b o" onclick="closeM('im')">Cancel</button><button class="b g" onclick="applyImport()">Import</button></div>`;
+ $('im').classList.add('on')}
+function applyImport(){const mode=document.querySelector('input[name=imode]:checked').value,bc=byCode(),ns={},ne={},t={};
+ impRows.forEach(r=>{let id=bc[r.code];if(!id){id='x_'+r.code.replace(/[.#$\[\]\/\s]/g,'_');ne[id]={code:r.code,name:r.name,form:'Other'}}t[id]=(t[id]||0)+r.q});
+ if(mode==='rep')DRUGS.forEach(x=>ns[x[0]]=0);
+ Object.keys(t).forEach(id=>ns[id]=(mode==='add'?stk(id):0)+t[id]);
+ const log={t:Date.now(),date:today(),mode,items:impRows.length};
+ if(useFB){const u={};Object.keys(ns).forEach(id=>u['stock/'+id]=ns[id]);Object.keys(ne).forEach(id=>u['extra/'+id]=ne[id]);u['imports/'+Date.now()]=log;root.update(u)}
+ else{Object.assign(S.stock,ns);S.extra=Object.assign(S.extra||{},ne);saveLocal()}
+ closeM('im');alert('Imported '+impRows.length+' items.')}
+function syncExtra(){Object.entries(S.extra||{}).forEach(([id,e])=>{if(!D[id]){D[id]={id,code:e.code,name:e.name,form:e.form,type:''};DRUGS.push([id,e.code,e.name,e.form,''])}})}
+
+/* ---------- barcode labels (Code 128) ---------- */
+const C128=["11011001100","11001101100","11001100110","10010011000","10010001100","10001001100","10011001000","10011000100","10001100100","11001001000","11001000100","11000100100","10110011100","10011011100","10011001110","10111001100","10011101100","10011100110","11001110010","11001011100","11001001110","11011100100","11001110100","11101101110","11101001100","11100101100","11100100110","11101100100","11100110100","11100110010","11011011000","11011000110","11000110110","10100011000","10001011000","10001000110","10110001000","10001101000","10001100010","11010001000","11000101000","11000100010","10110111000","10110001110","10001101110","10111011000","10111000110","10001110110","11101110110","11010001110","11000101110","11011101000","11011100010","11011101110","11101011000","11101000110","11100010110","11101101000","11101100010","11100011010","11101111010","11001000010","11110001010","10100110000","10100001100","10010110000","10010000110","10000101100","10000100110","10110010000","10110000100","10011010000","10011000010","10000110100","10000110010","11000010010","11001010000","11110111010","11000010100","10001111010","10100111100","10010111100","10010011110","10111100100","10011110100","10011110010","11110100100","11110010100","11110010010","11011011110","11011110110","11110110110","10101111000","10100011110","10001011110","10111101000","10111100010","11110101000","11110100010","10111011110","10111101110","11101011110","11110101110","11010000100","11010010000","11010011100"],C128STOP='11000111010';
+function code128svg(txt,h){let v=[104],sum=104;for(let i=0;i<txt.length;i++){const c=txt.charCodeAt(i)-32;if(c<0||c>94)continue;v.push(c);sum+=c*v.length-c*0;}
+ // checksum: start + sum(value*position)
+ let cs=104;v.slice(1).forEach((c,i)=>cs+=c*(i+1));v.push(cs%103);
+ const bits=v.map(x=>C128[x]).join('')+C128STOP+'11',q=10;let x=q,r='';
+ for(let i=0;i<bits.length;i++){if(bits[i]==='1'){let j=i;while(bits[j]==='1')j++;r+=`<rect x="${x+i}" y="0" width="${j-i}" height="${h}"/>`;i=j-1}}
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bits.length+2*q} ${h}" preserveAspectRatio="none" style="width:100%;height:${h/2.2}px" fill="#000">${r}</svg>`}
+const labelVal=d=>'D'+d.code;
+function renderLabelPick(){const q=$('lsearch').value.trim().toLowerCase(),f=$('lform').value;
+ const a=DRUGS.filter(x=>(!q||(x[2]+' '+x[1]).toLowerCase().includes(q))&&(!f||x[3]===f));
+ $('llist').innerHTML=`<div class="muted">${a.length} drugs shown · ${labelSel.size} selected</div>`+a.slice(0,300).map(x=>`<label class="item" style="cursor:pointer"><span><input type="checkbox" style="width:auto" ${labelSel.has(x[0])?'checked':''} onchange="toggleLabel('${x[0]}',this.checked)"> ${esc(x[2])}<br><small>${esc(x[1])} · ${esc(x[3])}</small></span></label>`).join('')}
+const labelSel=new Set();
+function toggleLabel(id,on){on?labelSel.add(id):labelSel.delete(id);renderLabelPick()}
+function labelAllShown(on){const q=$('lsearch').value.trim().toLowerCase(),f=$('lform').value;DRUGS.filter(x=>(!q||(x[2]+' '+x[1]).toLowerCase().includes(q))&&(!f||x[3]===f)).forEach(x=>on?labelSel.add(x[0]):labelSel.delete(x[0]));renderLabelPick()}
+function printLabels(all){const ids=all?DRUGS.map(x=>x[0]):[...labelSel];if(!ids.length){alert('Select drugs first');return}
+ const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print');return}
+ const cells=ids.map(id=>{const d=D[id];return `<div class="lb"><div class="ph">PHC MP Banjara</div><div class="nm">${esc(d.name)}</div>${code128svg(labelVal(d),60)}<div class="cd">${esc(labelVal(d))}</div></div>`}).join('');
+ w.document.write(`<html><head><title>Drug barcode labels</title><style>@page{size:A4;margin:8mm}body{margin:0;font-family:Arial,sans-serif}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.lb{border:1px dashed #999;padding:2mm 3mm;height:38mm;overflow:hidden;box-sizing:border-box;page-break-inside:avoid}.ph{font-size:7pt;color:#444}.nm{font-size:8.5pt;font-weight:bold;height:9.5mm;overflow:hidden;line-height:1.15}.cd{font-size:8pt;text-align:center;font-family:monospace}svg{margin-top:1mm}</style></head><body><div class="g">${cells}</div><scr`+`ipt>window.onload=()=>setTimeout(()=>print(),300)<\/scr`+`ipt></body></html>`);w.document.close()}
+
+/* ---------- reports ---------- */
+$('rdate').value=today();$('rmonth').value=today().slice(0,7);$('rfrom').value=today().slice(0,8)+'01';$('rto').value=today();
+$('rtype').onchange=()=>{const t=$('rtype').value;$('rdate').style.display=t==='d'?'':'none';$('rmonth').style.display=(t==='m'||t==='g'||t==='s')?'':'none';$('rsingle').style.display=t==='s'?'':'none';$('rrange').style.display=t==='r'?'':'none';renderRep()};
+['rdate','rmonth','rfrom','rto'].forEach(i=>$(i).onchange=renderRep);
+let repRows=[],repKey='',curOk=()=>false;
+function renderRep(){const t=$('rtype').value,tot={},pc={};
+ curOk=(t==='m'||t==='g'||t==='s')?(d=>d.startsWith($('rmonth').value)):t==='r'?(d=>d>=$('rfrom').value&&d<=$('rto').value):(d=>d===$('rdate').value);
+ repKey=(t==='m'||t==='g'||t==='s')?$('rmonth').value:t==='r'?$('rfrom').value+' to '+$('rto').value:$('rdate').value;
+ if(t==='g'){renderGrid();return}
+ if(t==='s'){renderSingle();return}
+ Object.keys(S.issues).filter(curOk).forEach(d=>Object.entries(S.issues[d]).forEach(([k,r])=>{tot[r.id]=(tot[r.id]||0)+r.q;(pc[r.id]=pc[r.id]||new Set()).add(r.g||k)}));
+ repRows=Object.keys(tot).map(id=>[D[id]?D[id].code:id,D[id]?D[id].name:id,tot[id],pc[id].size,stk(id),id]).sort((a,b)=>a[1].localeCompare(b[1]));
+ $('rtitle').textContent='Drug-wise expenditure – '+repKey;
+ const sum=repRows.reduce((a,r)=>a+r[2],0);
+ $('rtab').innerHTML=repRows.length?`<table><tr><th>#</th><th>Code</th><th>Drug</th><th>Issued</th><th>Patients</th><th>Stock now</th></tr>${repRows.map((r,i)=>`<tr style="cursor:pointer" onclick="drugDetail('${r[5]}')"><td>${i+1}</td><td>${r[0]}</td><td>${esc(r[1])}</td><td class="n"><b>${r[2]}</b></td><td class="n">${r[3]}</td><td class="n">${r[4]}</td></tr>`).join('')}<tr><th colspan="3">Total (${repRows.length} drugs)</th><th class="n">${sum}</th><th></th><th></th></tr></table>`:'<div class="muted">No issues in this period.</div>'}
+function renderGrid(){const mk=$('rmonth').value,[Y,M]=mk.split('-').map(Number),nd=new Date(Y,M,0).getDate(),g={};
+ for(let d=1;d<=nd;d++){const o=S.issues[mk+'-'+String(d).padStart(2,'0')]||{};Object.values(o).forEach(r=>{(g[r.id]=g[r.id]||Array(nd).fill(0))[d-1]+=r.q})}
+ const ids=Object.keys(g).sort((a,b)=>(D[a]?D[a].name:a).localeCompare(D[b]?D[b].name:b));
+ repRows=ids.map(id=>[D[id]?D[id].code:id,D[id]?D[id].name:id,...g[id],g[id].reduce((a,b)=>a+b,0)]);repGridN=nd;
+ $('rtitle').textContent='Drug-wise, day-wise issue – '+mk;
+ const dt=Array(nd).fill(0);ids.forEach(id=>g[id].forEach((q,i)=>dt[i]+=q));
+ $('rtab').innerHTML=ids.length?`<div style="overflow-x:auto"><table style="font-size:11px"><tr><th>#</th><th>Drug</th>${Array.from({length:nd},(_,i)=>`<th>${i+1}</th>`).join('')}<th>Total</th></tr>${ids.map((id,n)=>`<tr><td>${n+1}</td><td style="min-width:150px">${esc(D[id]?D[id].name:id)}</td>${g[id].map(q=>`<td class="n">${q||''}</td>`).join('')}<td class="n"><b>${g[id].reduce((a,b)=>a+b,0)}</b></td></tr>`).join('')}<tr><th colspan="2">Total</th>${dt.map(q=>`<th class="n">${q||''}</th>`).join('')}<th class="n">${dt.reduce((a,b)=>a+b,0)}</th></tr></table></div>`:'<div class="muted">No issues in this month.</div>'}
+let repGridN=0,sDrug=null,sMode=false;
+$('rdsearch').addEventListener('input',e=>$('rdres').innerHTML=resList(find(e.target.value,12),'pickSingle'));
+function pickSingle(id){sDrug=id;$('rdres').innerHTML='';$('rdsearch').value='';renderRep()}
+function renderSingle(){const mk=$('rmonth').value;
+ if(!sDrug){$('rdsel').textContent='';$('rtitle').textContent='Single drug report';$('rtab').innerHTML='<div class="muted">Search and tap a drug above.</div>';repRows=[];sMode=true;return}
+ const dr=D[sDrug];$('rdsel').innerHTML='Selected: <b>'+esc(dr.name)+'</b> · Stock now: '+stk(sDrug);
+ const mo={},dy=[];
+ Object.keys(S.issues).sort().forEach(d=>{let q=0,pt=new Set();Object.entries(S.issues[d]).forEach(([k,r])=>{if(r.id===sDrug){q+=r.q;pt.add(r.g||k)}});
+  if(q){const m=d.slice(0,7);(mo[m]=mo[m]||{q:0,p:0,days:0});mo[m].q+=q;mo[m].p+=pt.size;mo[m].days++;if(d.startsWith(mk))dy.push([d,pt.size,q])}});
+ const ms=Object.keys(mo).sort();
+ $('rtitle').textContent=dr.name+' – expenditure';
+ repRows=[['MONTH-WISE'],...ms.map(m=>[m,mo[m].days,mo[m].p,mo[m].q]),[],['DATE-WISE '+mk],...dy.map(r=>[r[0],'',r[1],r[2]])];
+ let run=0;
+ $('rtab').innerHTML='<h3>Month-wise</h3>'+(ms.length?`<table><tr><th>Month</th><th>Days issued</th><th>Patients</th><th>Issued</th></tr>${ms.map(m=>`<tr><td>${m}</td><td class="n">${mo[m].days}</td><td class="n">${mo[m].p}</td><td class="n"><b>${mo[m].q}</b></td></tr>`).join('')}<tr><th>Total</th><th class="n">${ms.reduce((a,m)=>a+mo[m].days,0)}</th><th class="n">${ms.reduce((a,m)=>a+mo[m].p,0)}</th><th class="n">${ms.reduce((a,m)=>a+mo[m].q,0)}</th></tr></table>`:'<div class="muted">Never issued.</div>')
+ +`<h3 style="margin-top:14px">Date-wise – ${mk}</h3>`+(dy.length?`<table><tr><th>Date</th><th>Patients</th><th>Issued</th><th>Running total</th></tr>${dy.map(r=>{run+=r[2];return `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n"><b>${r[2]}</b></td><td class="n">${run}</td></tr>`}).join('')}<tr><th>Total</th><th></th><th class="n">${run}</th><th></th></tr></table>`:'<div class="muted">No issue in this month. Change the month above.</div>')}
+
+function drugDetail(id){const rows=[];Object.keys(S.issues).filter(curOk).sort().forEach(d=>{let q=0;Object.values(S.issues[d]).forEach(r=>{if(r.id===id)q+=r.q});if(q)rows.push([d,q])});
+ $('dname').textContent=(D[id]?D[id].name:id)+' – '+repKey;
+ $('dtab').innerHTML='<table><tr><th>Date</th><th>Issued</th></tr>'+rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td></tr>`).join('')+`<tr><th>Total</th><th class="n">${rows.reduce((a,r)=>a+r[1],0)}</th></tr></table>`;$('dm').classList.add('on')}
+function csv(){if($('rtype').value==='s'){dl(new Blob(['\ufeff'+'Date/Month,Days,Patients,Issued\n'+repRows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}),'single-drug-'+(sDrug&&D[sDrug]?D[sDrug].code:'')+'.csv');return}if($('rtype').value==='g'){const h='Code,Drug,'+Array.from({length:repGridN},(_,i)=>i+1).join(',')+',Total\n';dl(new Blob(['\ufeff'+h+repRows.map(r=>r[0]+',"'+String(r[1]).replace(/"/g,'""')+'",'+r.slice(2).join(',')).join('\n')],{type:'text/csv'}),'daywise-'+repKey+'.csv');return}const t='Code,Drug,Issued,Patients,Stock now\n'+repRows.map(r=>`${r[0]},"${r[1].replace(/"/g,'""')}",${r[2]},${r[3]},${r[4]}`).join('\n');
+ dl(new Blob(['\ufeff'+t],{type:'text/csv'}),'drugwise-expenditure-'+repKey.replace(/ /g,'_')+'.csv')}
+/* ---------- history ---------- */
+let histRows=[],histHead=[];
+['htype','hq','hfrom','hto'].forEach(i=>{$(i).addEventListener('input',renderHist);$(i).addEventListener('change',renderHist)});
+$('hfrom').value=today().slice(0,8)+'01';$('hto').value=today();
+function renderHist(){const t=$('htype').value,q=$('hq').value.trim().toLowerCase(),f=$('hfrom').value,to=$('hto').value,inR=d=>(!f||d>=f)&&(!to||d<=to);
+ const nm=id=>D[id]?D[id].name:id;let rows=[];
+ if(t==='i'){histHead=['Date','Patient','Drug','Qty'];Object.keys(S.issues).filter(inR).sort().reverse().forEach(d=>Object.values(S.issues[d]).sort((a,b)=>b.t-a.t).forEach(r=>rows.push([d,r.p||'',nm(r.id),r.q])))}
+ else if(t==='r'){histHead=['Date','Drug','Qty','Batch','Expiry'];Object.values(S.receipts).filter(r=>inR(r.date||'')).sort((a,b)=>b.t-a.t).forEach(r=>rows.push([r.date||'',nm(r.id),r.q,r.batch||'',r.exp||'']))}
+ else{histHead=['Date','Drug','Old stock','New stock'];Object.values(S.adjust||{}).filter(r=>inR(r.date)).sort((a,b)=>b.t-a.t).forEach(r=>rows.push([r.date,nm(r.id),r.from,r.to]))}
+ if(q)rows=rows.filter(r=>r.join(' ').toLowerCase().includes(q));
+ histRows=rows;
+ $('htab').innerHTML=rows.length?`<div class="muted">${rows.length} entries</div><table><tr>${histHead.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.slice(0,500).map(r=>`<tr>${r.map((c,i)=>`<td${typeof c==='number'?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>${rows.length>500?'<div class="muted">Showing first 500 – narrow the dates. Excel has all.</div>':''}`:'<div class="muted">No entries for these filters.</div>'}
+function histCsv(){dl(new Blob(['\ufeff'+histHead.join(',')+'\n'+histRows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}),'history-'+today()+'.csv')}
+function restoreBackup(f){if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const o=JSON.parse(rd.result);if(!o||typeof o!=='object'||!o.stock||!o.issues&&!o.receipts)throw 0;
+  if(!confirm('Replace ALL current data with this backup?'))return;
+  const n={stock:o.stock||{},issues:o.issues||{},receipts:o.receipts||{},barcodes:o.barcodes||{},extra:o.extra||{},pack:o.pack||{},adjust:o.adjust||{},low:o.low??5};
+  if(useFB)root.set(n);else{S=Object.assign(S,n);saveLocal()}alert('Backup restored.')}catch(e){alert('This is not a valid backup file.')}};rd.readAsText(f)}
+function autoBackup(){if(localStorage.getItem('autobk_mpb')==='0')return;const t=today();if(localStorage.getItem('lastbk_mpb')===t)return;
+ if(!Object.keys(S.stock).length&&!Object.keys(S.issues).length)return;
+ localStorage.setItem('lastbk_mpb',t);backup()}
+document.addEventListener('click',()=>setTimeout(autoBackup,1500),{once:true});
+function backup(){localStorage.setItem('lastbk_mpb',today());dl(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),'mpbanjara-issue-register-backup-'+today()+'.json')}
+function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
+function renderSet(){$('autobk').checked=localStorage.getItem('autobk_mpb')!=='0';$('lastbk').textContent=localStorage.getItem('lastbk_mpb')?'Last backup downloaded: '+localStorage.getItem('lastbk_mpb'):'No backup downloaded on this device yet.';if($('lform').options.length<2)[...new Set(DRUGS.map(x=>x[3]))].forEach(f=>$('lform').insertAdjacentHTML('beforeend',`<option>${f}</option>`));renderLabelPick();$('lowv').value=LOW();const b=Object.entries(S.barcodes);$('bclist').innerHTML=b.length?b.map(([c,id])=>`${esc(c)} → ${esc(D[id]?D[id].name:id)}`).join('<br>'):'None yet. A barcode is learned the first time you scan it.'}
+function renderAll(){syncExtra();renderHist();renderCart();renderIssue();renderStock();renderRecv();renderRep();renderSet()}
+$('autoscan').checked=autoScan;$('lsearch').addEventListener('input',renderLabelPick);$('lform').addEventListener('change',renderLabelPick);
+go('issue');init();renderCart();
+</script></body></html>
