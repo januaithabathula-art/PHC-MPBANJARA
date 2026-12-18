@@ -88,6 +88,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
  <label class="muted">Expiry date</label><input type="date" id="ee">
  <label class="muted">Received date</label><input type="date" id="ed">
  <div class="row" style="margin-top:10px"><button class="b o" onclick="closeM('em')">Cancel</button><button class="b g" onclick="saveEditRecv()">Save</button></div></div></div>
+<div class="modal" id="sk"><div class="box"><h3 id="skname"></h3><div class="muted" id="skinfo"></div>
+ <label class="muted">Correct stock to (exact count)</label><input type="number" id="skq" min="0" inputmode="numeric">
+ <div class="muted" style="margin-top:6px">Use this to fix the stock count directly (for example after a physical count).</div>
+ <div class="row" style="margin-top:10px"><button class="b o" onclick="closeM('sk')">Cancel</button><button class="b g" onclick="saveStock()">Save</button></div>
+ <button class="b" style="margin-top:8px;width:100%" onclick="closeM('sk');pickRecv(skId)">➕ Receive new stock instead</button></div></div>
 <!-- qty modal -->
 <div class="modal" id="qm"><div class="box"><h3 id="qname"></h3><div class="muted" id="qinfo"></div>
  <div id="qextra"></div>
@@ -211,7 +216,15 @@ function closeScan(){scanning=false;if(stream){stream.getTracks().forEach(t=>t.s
 ['ssearch','sform','sfilter'].forEach(i=>$(i).addEventListener('input',renderStock));
 function renderStock(){const q=$('ssearch').value.trim().toLowerCase(),f=$('sform').value,m=$('sfilter').value;
  const a=DRUGS.filter(x=>(!q||(x[2]+' '+x[1]).toLowerCase().includes(q))&&(!f||x[3]===f)&&(m!=='in'||stk(x[0])>0)&&(m!=='low'||stk(x[0])<=LOW()));
- $('slist').innerHTML=`<div class="muted">${a.length} drugs</div>`+a.slice(0,200).map(x=>{const d=D[x[0]];return `<div class="item" onclick="pickRecv('${d.id}')"><div>${esc(d.name)}<br><small>${d.code} · ${d.form}</small></div><div class="q ${stClass(d.id)}">${stk(d.id)}</div></div>`}).join('')+(a.length>200?'<div class="muted">Showing first 200 – search to narrow.</div>':'')}
+ $('slist').innerHTML=`<div class="muted">${a.length} drugs</div>`+a.slice(0,200).map(x=>{const d=D[x[0]];return `<div class="item" onclick="editStock('${d.id}')"><div>${esc(d.name)}<br><small>${d.code} · ${d.form}</small></div><div class="q ${stClass(d.id)}">${stk(d.id)} ✎</div></div>`}).join('')+(a.length>200?'<div class="muted">Showing first 200 – search to narrow.</div>':'')}
+let skId=null;
+function editStock(id){skId=id;$('skname').textContent=D[id].name;$('skinfo').textContent='Current stock: '+stk(id);$('skq').value=stk(id);$('sk').classList.add('on');setTimeout(()=>{$('skq').focus();$('skq').select()},50)}
+function saveStock(){if($('skq').value===''){alert('Enter stock count');return}const v=Math.floor(+$('skq').value);if(!(v>=0)){alert('Invalid count');return}
+ const from=stk(skId),log={id:skId,from,to:v,date:today(),t:Date.now()};
+ if(from===v){closeM('sk');return}
+ if(useFB){const k='a'+Date.now().toString(36);const u={};u['stock/'+skId]=v;u['adjust/'+k]=log;root.update(u)}
+ else{S.stock[skId]=v;(S.adjust=S.adjust||{})['a'+Date.now().toString(36)]=log;saveLocal()}
+ closeM('sk')}
 function renderRecv(){const ks=Object.keys(S.receipts).sort((a,b)=>S.receipts[b].t-S.receipts[a].t).slice(0,40);
  $('rlist').innerHTML=ks.length?ks.map(k=>{const r=S.receipts[k],x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}<br><small>${r.date||''}${r.batch?' · Batch '+esc(r.batch):''}${r.exp?' · Exp '+r.exp:''}</small></div><div class="q ok">+${r.q} <button class="b o" style="padding:3px 8px" onclick="editRecv('${k}')">✎</button> <button class="b r" style="padding:3px 8px" onclick="delRecv('${k}')">✕</button></div></div>`}).join(''):'<div class="muted">No receipts yet.</div>'}
 let editK=null;
