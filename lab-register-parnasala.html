@@ -178,6 +178,8 @@ td.n,th.n{text-align:right}
 <script>
 /* ================== CONFIG / HELPERS ================== */
 const LS='labParnasala_v1', LSFB='labParnasala_fb', ROOT='lab_parnasala';
+const DEF_FB={apiKey:"AIzaSyCVw-epUiAxHZa2cFqilveg7gXElyLi-x4",authDomain:"lab-parnasala.firebaseapp.com",databaseURL:"https://lab-parnasala-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"lab-parnasala",storageBucket:"lab-parnasala.firebasestorage.app",messagingSenderId:"198091765342",appId:"1:198091765342:web:cd9933de86daf193bf26cf"};
+const getFB=()=>{const v=localStorage.getItem(LSFB);if(v==='off')return null;try{return v?JSON.parse(v):DEF_FB}catch(e){return DEF_FB}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -623,7 +625,7 @@ function csvLineList(){
 
 /* ================== SETTINGS ================== */
 function openSettings(){
- const fb=localStorage.getItem(LSFB);
+ const fbo=getFB(),fb=fbo?JSON.stringify(fbo):null;
  showModal(`<h3>Settings</h3>
  <label class="f">PHC name</label><input id="sPhc" value="${esc(D.cfg.phc)}">
  <label class="f">District / Line 2</label><input id="sDist" value="${esc(D.cfg.dist||'')}">
@@ -636,7 +638,7 @@ function openSettings(){
  <textarea id="sFb" placeholder='const firebaseConfig = { apiKey: "...", authDomain: "...", databaseURL: "https://....firebasedatabase.app", projectId: "..." };'>${esc(fb?JSON.stringify(JSON.parse(fb),null,1):'')}</textarea>
  ${fb?`<div class="card" style="background:#eef7f0;margin-top:8px"><b>📲 Connect other phones / PCs</b><p class="muted" style="margin:4px 0">Send this link to the other device and open it there – it connects automatically.</p>
  <div class="flex"><button class="btn sm" onclick="copyLink()">📋 Copy link</button><button class="btn sm" style="background:#25d366" onclick="waLink()">WhatsApp</button></div></div>`:''}
- <div class="flex" style="margin-top:8px"><button class="btn sm" onclick="saveFb()">Connect</button>${fb?'<button class="btn red sm" onclick="localStorage.removeItem(LSFB);location.reload()">Disconnect</button>':''}</div>
+ <div class="flex" style="margin-top:8px"><button class="btn sm" onclick="saveFb()">Connect</button>${fb?'<button class="btn red sm" onclick="fbOff()">Disconnect</button>':''}</div>
  <hr style="margin:18px 0;border:0;border-top:1px solid var(--bd)">
  <h3>Tests master</h3><div class="tw"><table><tr><th>Test</th><th>Disease</th><th>Kit</th><th></th></tr>
  ${tests().map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.disease)}</td><td>${esc(D.items[t.item]?.name||'-')}</td><td><a href="#" style="color:var(--bad)" onclick="rmTest('${t.id}');return false">✕</a></td></tr>`).join('')}</table></div>
@@ -662,7 +664,8 @@ function saveFb(){
  if(!c.databaseURL||!c.apiKey)return toast('Config must include apiKey and databaseURL');
  localStorage.setItem(LSFB,JSON.stringify(c));location.reload();
 }
-function connLink(){const c=localStorage.getItem(LSFB);return location.origin+location.pathname+'#cfg='+btoa(unescape(encodeURIComponent(c)))}
+function fbOff(){localStorage.setItem(LSFB,'off');location.reload()}
+function connLink(){const c=JSON.stringify(getFB());return location.origin+location.pathname+'#cfg='+btoa(unescape(encodeURIComponent(c)))}
 function copyLink(){const l=connLink();(navigator.clipboard?navigator.clipboard.writeText(l):Promise.reject()).then(()=>toast('Link copied – send it to the other device')).catch(()=>prompt('Copy this link:',l))}
 function waLink(){window.open('https://wa.me/?text='+encodeURIComponent('Lab Register – '+D.cfg.phc+' (tap to open & connect):\n'+connLink()),'_blank')}
 function addTest(){
@@ -688,7 +691,7 @@ function setSync(t){$('#sync').textContent=t}
   try{const j=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(5)))));if(j.apiKey&&j.databaseURL){localStorage.setItem(LSFB,JSON.stringify(j));setTimeout(()=>toast('✅ This device is now connected to cloud'),500)}}catch(e){toast('Invalid connect link')}
   history.replaceState(null,'',location.pathname+location.search);
  }
- let c=null;try{c=JSON.parse(localStorage.getItem(LSFB))}catch(e){}
+ const c=getFB();
  if(!c){setSync('Local');return}
  if(typeof firebase==='undefined'){setSync('Cloud blocked');toast('Firebase could not load (ad-blocker?). Working offline.');return}
  try{
