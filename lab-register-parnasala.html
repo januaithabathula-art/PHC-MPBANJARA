@@ -140,7 +140,7 @@ td.n,th.n{text-align:right}
   <div class="card">
    <div class="flex" style="justify-content:space-between"><h3 style="margin:0">Lab Kit Stock</h3>
    <button class="btn sm" onclick="openRecv()">+ Receive Stock</button></div>
-   <p class="muted" style="margin:6px 0 0">Kits are deducted automatically for every test entered. Use “−” for expired / damaged / issued to sub-centre.</p>
+   <p class="muted" style="margin:6px 0 0"><b>+</b> receive into lab (from PHC store / others) · <b>−</b> expired / damaged / issued · <b>🏬</b> PHC store stock &amp; balance · <b>📜</b> ledger. Lab kits are deducted automatically for every test.</p>
    <div id="stockList"></div>
   </div>
  </section>
@@ -260,11 +260,12 @@ function isPos(t,v){
 }
 
 /* ================== STOCK MATH ================== */
+const STORE_T=['SIN','SADJ'];
 function mov(item,from,to){
- const r={in:0,used:0,out:0};
+ const r={in:0,inS:0,used:0,out:0};
  for(const t of Object.values(D.txns)){
-  if(t.item!==item)continue; if((from&&t.date<from)||(to&&t.date>to))continue;
-  if(t.type==='IN'||t.type==='ADJ')r.in+=+t.qty; else r.out+=+t.qty;
+  if(t.item!==item||STORE_T.includes(t.type))continue; if((from&&t.date<from)||(to&&t.date>to))continue;
+  if(t.type==='IN'||t.type==='ADJ'){r.in+=+t.qty;if(t.fromStore)r.inS+=+t.qty} else r.out+=+t.qty;
  }
  for(const v of Object.values(D.visits)){
   if((from&&v.date<from)||(to&&v.date>to))continue;
@@ -273,6 +274,21 @@ function mov(item,from,to){
  return r;
 }
 const bal=(item,to)=>{const m=mov(item,'',to||'');return m.in-m.used-m.out};
+const storeName=()=>D.cfg.phc+' Store';
+function storeBal(item,to){let b=0;for(const t of Object.values(D.txns)){if(t.item!==item||(to&&t.date>to))continue;
+ if(t.type==='SIN'||t.type==='SADJ')b+=+t.qty; else if(t.type==='IN'&&t.fromStore)b-=+t.qty;}return b}
+function avgUse(item){return mov(item,addDays(TODAY(),-29),TODAY()).used/30}
+function stockStatus(i){
+ const lb=bal(i.id),sb=storeBal(i.id),a=avgUse(i.id),dl=a>0?Math.floor(lb/a):null,dt=a>0?Math.floor((lb+sb)/a):null;
+ let lvl='',msg='';
+ const act=Object.values(D.txns).some(t=>t.item===i.id)||Object.values(D.visits).some(v=>(v.tests||[]).some(x=>x.item===i.id));
+ if(!act)return {lb,sb,dl,dt,lvl,msg};
+ if(lb<=+i.min||(dl!==null&&dl<7)){
+  if(sb>0){lvl='collect';msg=`Lab ${lb} left${dl!==null?' (~'+dl+' days)':''}. ${storeName()} has ${sb} – collect now.`}
+  else{lvl='indent';msg=`Lab ${lb} left and ${storeName()} has NIL – raise indent to BDS / DMO.`}
+ }else if(sb<=+i.min&&dt!==null&&dt<30){lvl='store';msg=`Store low: lab+store ${lb+sb} (~${dt} days). Raise indent early.`}
+ return {lb,sb,dl,dt,lvl,msg};
+}
 function batches(item){
  const ins=Object.values(D.txns).filter(t=>t.item===item&&t.type==='IN').sort((a,b)=>(a.exp||'9999').localeCompare(b.exp||'9999'));
  const m=mov(item,'','');let out=m.used+m.out;
@@ -305,7 +321,7 @@ function renderHome(){
  const tv=visits().filter(v=>v.date===t),mv=visits().filter(v=>v.date>=ms&&v.date<=t);
  const cnt=(vs,f)=>vs.reduce((a,v)=>a+(v.tests||[]).filter(f).length,0);
  const dis=n=>cnt(mv,x=>x.dis===n&&x.pos);
- const low=items().filter(i=>bal(i.id)<=+i.min);
+ const al=items().map(i=>({i,s:stockStatus(i)})).filter(o=>o.s.lvl);
  const exp=items().map(i=>({i,e:nearExp(i.id)})).filter(o=>o.e&&daysTo(o.e)<=60);
  $('#p-home').innerHTML=`
  <div class="grid" style="margin-bottom:12px">
@@ -317,7 +333,7 @@ function renderHome(){
   <div class="kpi red"><span>Dengue +ve (month)</span><b>${dis('Dengue')}</b></div>
  </div>
  <button class="btn full" style="margin:0 0 12px" onclick="go('new')">➕ New Patient Test</button>
- ${low.length?`<div class="card"><h3>⚠ Low stock (${low.length})</h3>${low.map(i=>`<div class="flex" style="justify-content:space-between;padding:4px 0"><span>${esc(i.name)}</span><b class="bad">${bal(i.id)} ${esc(i.unit)}</b></div>`).join('')}</div>`:''}
+ ${al.length?`<div class="card"><h3>🔔 Early stock alerts (${al.length})</h3>${al.map(o=>`<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${esc(o.i.name)}</b><br><span class="${o.s.lvl==='indent'?'bad':'warn'}">${o.s.lvl==='indent'?'🔴':o.s.lvl==='collect'?'🟠':'🟡'} ${esc(o.s.msg)}</span></div>`).join('')}</div>`:''}
  ${exp.length?`<div class="card"><h3>⏳ Expiring / expired kits</h3>${exp.map(o=>`<div class="flex" style="justify-content:space-between;padding:4px 0"><span>${esc(o.i.name)}</span>${expTag(o.e)}</div>`).join('')}</div>`:''}
  <div class="card list"><h3>Recent entries</h3>${visits().slice(0,6).map(visitItem).join('')||'<p class="muted">No entries yet.</p>'}</div>`;
 }
@@ -416,28 +432,60 @@ function renderPatients(){
 /* ================== STOCK ================== */
 function renderStock(){
  $('#stockList').innerHTML=items().map(i=>{
-  const b=bal(i.id),e=nearExp(i.id);
+  const st=stockStatus(i),b=st.lb,e=nearExp(i.id);
   return `<div class="sitem"><div style="flex:1"><div class="nm" style="font-weight:600">${esc(i.name)}</div>
-  <div class="muted">Min ${i.min} ${esc(i.unit)} ${e?' · ':''}${expTag(e)}</div></div>
-  <div class="bal ${b<=+i.min?'low':'ok'}">${b}</div>
+  <div class="muted">Min ${i.min} ${esc(i.unit)}${st.dl!==null?' · ~'+st.dl+' days':''} ${e?' · ':''}${expTag(e)}</div>
+  <div style="font-size:12.5px">🏬 PHC Store: <b class="${st.sb<=+i.min?'bad':''}">${st.sb}</b></div>
+  ${st.lvl?`<div class="${st.lvl==='indent'?'bad':'warn'}" style="font-size:12px">${esc(st.msg)}</div>`:''}</div>
+  <div style="text-align:center"><div class="bal ${b<=+i.min?'low':'ok'}">${b}</div><div class="muted" style="font-size:10.5px">Lab</div></div>
   <div class="flex" style="flex-direction:column;gap:4px"><button class="btn sm" onclick="openRecv('${i.id}')">+</button><button class="btn sec sm" onclick="openOut('${i.id}')">−</button></div>
-  <button class="btn sec sm" onclick="ledger('${i.id}')">📜</button></div>`;
+  <div class="flex" style="flex-direction:column;gap:4px"><button class="btn sec sm" onclick="openStore('${i.id}')">🏬</button><button class="btn sec sm" onclick="ledger('${i.id}')">📜</button></div></div>`;
  }).join('');
 }
 const itemOpts=sel=>items().map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${esc(i.name)}</option>`).join('');
 function openRecv(id){
  showModal(`<h3>Receive Stock</h3>
- <label class="f">Item</label><select id="rItem">${itemOpts(id)}</select>
+ <label class="f">Item</label><select id="rItem" onchange="rHint()">${itemOpts(id)}</select>
  <div class="row"><div><label class="f">Date</label><input type="date" id="rDate" value="${TODAY()}"></div><div><label class="f">Quantity</label><input type="number" id="rQty" inputmode="numeric"></div></div>
  <div class="row"><div><label class="f">Batch No.</label><input id="rBatch"></div><div><label class="f">Expiry date</label><input type="date" id="rExp"></div></div>
- <label class="f">Received from</label><select id="rSrc"><option>Branch Drugs Store, Bhadrachalam</option><option>District Malaria Office</option><option>DMHO Office</option><option>TGMSIDC</option><option>Other</option></select>
+ <label class="f">Received from</label><select id="rSrc" onchange="rHint()"><option value="__store">${esc(storeName())}</option><option>Branch Drugs Store, Bhadrachalam</option><option>District Malaria Office</option><option>DMHO Office</option><option>TGMSIDC</option><option>Other</option></select>
+ <div id="rHintBox" class="muted" style="margin-top:4px"></div>
  <label class="f">Note / Indent No.</label><input id="rNote">
- <button class="btn full" onclick="saveRecv()">Save Receipt</button><button class="btn sec full" onclick="closeModal()">Cancel</button>`);
+ <button class="btn full" onclick="saveRecv()">Save Receipt</button><button class="btn sec full" onclick="closeModal()">Cancel</button>`);rHint();
 }
+function rHint(){const b=$('#rHintBox');if(!b)return;b.textContent=$('#rSrc').value==='__store'?`Available in ${storeName()}: ${storeBal($('#rItem').value)} (will be deducted from store)`:''}
 function saveRecv(){
  const q=+$('#rQty').value;if(!(q>0))return toast('Enter quantity');
- const id=uid();put('txns',id,{id,type:'IN',item:$('#rItem').value,date:$('#rDate').value||TODAY(),qty:q,batch:$('#rBatch').value.trim(),exp:$('#rExp').value,src:$('#rSrc').value,note:$('#rNote').value.trim(),ts:Date.now()});
+ const fs=$('#rSrc').value==='__store',it=$('#rItem').value;
+ if(fs&&q>storeBal(it)&&!confirm(`${storeName()} balance is only ${storeBal(it)}. Save anyway?`))return;
+ const id=uid();put('txns',id,{id,type:'IN',item:it,date:$('#rDate').value||TODAY(),qty:q,batch:$('#rBatch').value.trim(),exp:$('#rExp').value,src:fs?storeName():$('#rSrc').value,fromStore:fs,note:$('#rNote').value.trim(),ts:Date.now()});
  closeModal();render();toast('Stock received');
+}
+function openStore(id){
+ id=id||items()[0].id;
+ showModal(`<h3>🏬 ${esc(storeName())} – Stock</h3>
+ <label class="f">Item</label><select id="sItem" onchange="openStore(this.value)">${itemOpts(id)}</select>
+ <p>Current store balance: <b style="font-size:20px">${storeBal(id)}</b> ${esc(D.items[id]?.unit||'')} · Lab balance: <b>${bal(id)}</b></p>
+ <div class="card" style="background:#f6fafb"><h3>Set store balance (as told by Pharmacist)</h3>
+ <div class="row"><div><label class="f">Date</label><input type="date" id="sbDate" value="${TODAY()}"></div><div><label class="f">Store balance now</label><input type="number" id="sbVal" inputmode="numeric"></div></div>
+ <button class="btn full" onclick="setStoreBal()">Update store balance</button></div>
+ <div class="card" style="background:#f6fafb"><h3>Store received from district</h3>
+ <div class="row"><div><label class="f">Date</label><input type="date" id="siDate" value="${TODAY()}"></div><div><label class="f">Quantity</label><input type="number" id="siQty" inputmode="numeric"></div></div>
+ <label class="f">From</label><select id="siSrc"><option>Branch Drugs Store, Bhadrachalam</option><option>District Malaria Office</option><option>DMHO Office</option><option>TGMSIDC</option><option>Other</option></select>
+ <label class="f">Note / Indent No.</label><input id="siNote">
+ <button class="btn full" onclick="saveStoreIn()">Save store receipt</button></div>
+ <button class="btn sec full" onclick="closeModal()">Close</button>`);
+}
+function setStoreBal(){
+ const it=$('#sItem').value,v=$('#sbVal').value;if(v==='')return toast('Enter store balance');
+ const d=+v-storeBal(it,$('#sbDate').value);if(!d)return toast('Balance already '+v);
+ const id=uid();put('txns',id,{id,type:'SADJ',item:it,date:$('#sbDate').value||TODAY(),qty:d,reason:'Store balance updated to '+v,ts:Date.now()});
+ render();openStore(it);toast('Store balance updated');
+}
+function saveStoreIn(){
+ const it=$('#sItem').value,q=+$('#siQty').value;if(!(q>0))return toast('Enter quantity');
+ const id=uid();put('txns',id,{id,type:'SIN',item:it,date:$('#siDate').value||TODAY(),qty:q,src:$('#siSrc').value,note:$('#siNote').value.trim(),ts:Date.now()});
+ render();openStore(it);toast('Store receipt saved');
 }
 function openOut(id){
  showModal(`<h3>Stock Out / Adjustment</h3>
@@ -456,15 +504,19 @@ function saveOut(){
 }
 function ledger(item){
  const i=D.items[item],rows=[];
- Object.values(D.txns).filter(t=>t.item===item).forEach(t=>rows.push({date:t.date,id:t.id,desc:t.type==='IN'?`Received – ${t.src||''}${t.batch?' · B:'+t.batch:''}${t.exp?' · Exp '+fmt(t.exp):''}`:(t.reason||t.type)+(t.note?' – '+t.note:''),inq:(t.type==='IN'||(t.type==='ADJ'&&t.qty>0))?Math.abs(t.qty):0,outq:(t.type==='WASTE'||t.type==='ISSUE'||(t.type==='ADJ'&&t.qty<0))?Math.abs(t.qty):0}));
+ Object.values(D.txns).filter(t=>t.item===item&&!STORE_T.includes(t.type)).forEach(t=>rows.push({date:t.date,id:t.id,desc:t.type==='IN'?`Received – ${t.src||''}${t.batch?' · B:'+t.batch:''}${t.exp?' · Exp '+fmt(t.exp):''}`:(t.reason||t.type)+(t.note?' – '+t.note:''),inq:(t.type==='IN'||(t.type==='ADJ'&&t.qty>0))?Math.abs(t.qty):0,outq:(t.type==='WASTE'||t.type==='ISSUE'||(t.type==='ADJ'&&t.qty<0))?Math.abs(t.qty):0}));
  const used={};Object.values(D.visits).forEach(v=>(v.tests||[]).forEach(x=>{if(x.item===item)used[v.date]=(used[v.date]||0)+1}));
  Object.entries(used).forEach(([d,n])=>rows.push({date:d,desc:'Used for patient tests',inq:0,outq:n}));
  rows.sort((a,b)=>a.date.localeCompare(b.date)||(b.inq-a.inq));
  let r=0;const tr=rows.map(x=>{r+=x.inq-x.outq;return `<tr><td>${fmt(x.date)}</td><td>${esc(x.desc)}${x.id?` <a href="#" onclick="delTxn('${x.id}','${item}');return false" class="noprint" style="color:var(--bad)">✕</a>`:''}</td><td class="n">${x.inq||''}</td><td class="n">${x.outq||''}</td><td class="n"><b>${r}</b></td></tr>`}).join('');
  const bt=batches(item);
+ const srows=Object.values(D.txns).filter(t=>t.item===item&&(STORE_T.includes(t.type)||(t.type==='IN'&&t.fromStore))).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));
+ let sr=0;const str=srows.map(t=>{const q=t.type==='IN'?-t.qty:+t.qty;sr+=q;return `<tr><td>${fmt(t.date)}</td><td>${t.type==='SIN'?'Received from '+esc(t.src||''):t.type==='SADJ'?esc(t.reason||'Adjustment'):'Issued to Lab'}${t.type!=='IN'?` <a href="#" onclick="delTxn('${t.id}','${item}');return false" class="noprint" style="color:var(--bad)">✕</a>`:''}</td><td class="n">${q>0?q:''}</td><td class="n">${q<0?-q:''}</td><td class="n"><b>${sr}</b></td></tr>`}).join('');
  const h=`<h3>Stock Ledger – ${esc(i.name)}</h3>
  ${bt.length?`<p class="muted">Batches in hand: ${bt.map(b=>`${esc(b.batch||'-')} (${b.left}, ${b.exp?'exp '+fmt(b.exp):'no exp'})`).join('; ')}</p>`:''}
- <div class="tw"><table><tr><th>Date</th><th>Particulars</th><th class="n">In</th><th class="n">Out</th><th class="n">Bal</th></tr>${tr||'<tr><td colspan="5">No transactions</td></tr>'}</table></div>`;
+ <div class="tw"><table><tr><th>Date</th><th>Particulars</th><th class="n">In</th><th class="n">Out</th><th class="n">Bal</th></tr>${tr||'<tr><td colspan="5">No transactions</td></tr>'}</table></div>
+ <h3 style="margin-top:14px">🏬 ${esc(storeName())} ledger</h3>
+ <div class="tw"><table><tr><th>Date</th><th>Particulars</th><th class="n">In</th><th class="n">Out</th><th class="n">Bal</th></tr>${str||'<tr><td colspan="5">No store entries</td></tr>'}</table></div>`;
  showModal(h+`<div class="flex noprint" style="margin-top:12px"><button class="btn sm" onclick="printHTML(document.querySelector('#mbox').innerHTML)">🖨 Print</button><button class="btn sec sm" onclick="closeModal()">Close</button></div>`);
 }
 function delTxn(id,item){if(!confirm('Delete this stock transaction?'))return;del('txns',id);ledger(item);render()}
@@ -506,7 +558,7 @@ function renderReport(){
  const btRows=Object.entries(bt).sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0])).map(([,o])=>o);
  const disRows=Object.entries(bd).sort((a,b)=>b[1].pos.size-a[1].pos.size||a[0].localeCompare(b[0]));
  const villDis=[...new Set(Object.values(vill).flatMap(o=>Object.keys(o)))];
- const stockRows=items().map(i=>{const op=bal(i.id,addDays(from,-1)),mv=mov(i.id,from,to);return {i,op,...mv,cl:op+mv.in-mv.used-mv.out}}).filter(r=>r.op||r.in||r.used||r.out||r.cl);
+ const stockRows=items().map(i=>{const op=bal(i.id,addDays(from,-1)),mv=mov(i.id,from,to);return {i,op,...mv,cl:op+mv.in-mv.used-mv.out,sb:storeBal(i.id,to)}}).filter(r=>r.op||r.in||r.used||r.out||r.cl||r.sb);
  const malSp=['Pf','Pv','Mixed (Pf+Pv)'].map(s=>[s,btRows.filter(o=>o.type==='mal').reduce((a,o)=>a+(o.sp[s]||0),0)]);
  lastRep={label,from,to,btRows,disRows,vs};
 
@@ -525,8 +577,8 @@ function renderReport(){
  ${Object.entries(vill).sort().map(([k,o])=>`<tr><td>${esc(k)}</td>${villDis.map(d=>`<td class="n ${o[d]?'pos':''}">${o[d]||''}</td>`).join('')}</tr>`).join('')}</table></div></div>`:''}
  ${villPatHTML(vs)}
  ${vs.length?`<div class="card"><h3>Referral source</h3><table><tr>${Object.keys(ref).map(k=>`<th class="n">${esc(k)}</th>`).join('')}</tr><tr>${Object.values(ref).map(n=>`<td class="n">${n}</td>`).join('')}</tr></table></div>`:''}
- <div class="card"><h3>Kit stock statement</h3><div class="tw"><table><tr><th>Item</th><th class="n">Opening</th><th class="n">Received</th><th class="n">Used (tests)</th><th class="n">Wasted / Issued</th><th class="n">Closing</th></tr>
- ${stockRows.map(r=>`<tr><td>${esc(r.i.name)}</td><td class="n">${r.op}</td><td class="n">${r.in}</td><td class="n">${r.used}</td><td class="n">${r.out}</td><td class="n ${r.cl<=+r.i.min?'pos':''}">${r.cl}</td></tr>`).join('')||'<tr><td colspan="6">No stock data</td></tr>'}</table></div></div>
+ <div class="card"><h3>Kit stock statement</h3><div class="tw"><table><tr><th>Item</th><th class="n">Opening</th><th class="n">Rcvd from ${esc(storeName())}</th><th class="n">Rcvd other</th><th class="n">Used (tests)</th><th class="n">Wasted / Issued</th><th class="n">Closing (Lab)</th><th class="n">${esc(storeName())} balance</th></tr>
+ ${stockRows.map(r=>`<tr><td>${esc(r.i.name)}</td><td class="n">${r.op}</td><td class="n">${r.inS}</td><td class="n">${r.in-r.inS}</td><td class="n">${r.used}</td><td class="n">${r.out}</td><td class="n ${r.cl<=+r.i.min?'pos':''}">${r.cl}</td><td class="n ${r.sb<=+r.i.min?'pos':''}">${r.sb}</td></tr>`).join('')||'<tr><td colspan="8">No stock data</td></tr>'}</table></div></div>
  ${vs.length?`<div class="card"><h3>Positive line list</h3><div class="tw"><table><tr><th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Village</th><th>Test – Result</th></tr>
  ${vs.filter(v=>(v.tests||[]).some(x=>x.pos)).map(v=>`<tr><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.vill||'')}</td><td>${(v.tests||[]).filter(x=>x.pos).map(x=>esc(x.name+': '+x.res)).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="6">No positives</td></tr>'}</table></div></div>`:''}`;
  $('#repOut').innerHTML=html;
