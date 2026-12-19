@@ -156,6 +156,7 @@ td.n,th.n{text-align:right}
     <button class="btn sm" onclick="printReport()">🖨 Print / PDF</button>
     <button class="btn sec sm" onclick="csvSummary()">⬇ Summary CSV</button>
     <button class="btn sec sm" onclick="csvLineList()">⬇ Line list CSV</button>
+    <button class="btn sec sm" onclick="csvVillage()">⬇ Village-wise CSV</button>
    </div>
   </div>
   <div id="repOut"></div>
@@ -469,7 +470,7 @@ function ledger(item){
 function delTxn(id,item){if(!confirm('Delete this stock transaction?'))return;del('txns',id);ledger(item);render()}
 
 /* ================== REPORTS ================== */
-let rMode='day',rDay=TODAY(),rMonth=TODAY().slice(0,7),rFrom=TODAY().slice(0,8)+'01',rTo=TODAY(),lastRep=null;
+let rVill='',rPosOnly=false,rMode='day',rDay=TODAY(),rMonth=TODAY().slice(0,7),rFrom=TODAY().slice(0,8)+'01',rTo=TODAY(),lastRep=null;
 document.querySelectorAll('#rSeg button').forEach(b=>b.onclick=()=>{rMode=b.dataset.m;document.querySelectorAll('#rSeg button').forEach(x=>x.classList.toggle('on',x===b));renderReport()});
 function period(){
  if(rMode==='day')return [rDay,rDay,'Daily Report – '+fmt(rDay)];
@@ -481,9 +482,12 @@ function renderReport(){
  const inp=rMode==='month'?`<label class="f">Month</label><input type="month" value="${rMonth}" onchange="rMonth=this.value;renderReport()">`
   :rMode==='custom'?`<div class="row"><div><label class="f">From</label><input type="date" value="${rFrom}" onchange="rFrom=this.value;renderReport()"></div><div><label class="f">To</label><input type="date" value="${rTo}" onchange="rTo=this.value;renderReport()"></div></div>`
   :`<label class="f">${rMode==='week'?'Any date in the week':'Date'}</label><input type="date" value="${rDay}" onchange="rDay=this.value;renderReport()">`;
- $('#rInputs').innerHTML=inp;
- const [from,to,label]=period();
- const vs=Object.values(D.visits).filter(v=>v.date>=from&&v.date<=to).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));
+ const vills=[...new Set(Object.values(D.visits).map(v=>v.vill||'(not entered)'))].sort();
+ $('#rInputs').innerHTML=inp+`<div class="row"><div><label class="f">Village</label><select onchange="rVill=this.value;renderReport()"><option value="">All villages</option>${vills.map(x=>`<option ${x===rVill?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
+ <div><label class="f">&nbsp;</label><label class="muted" style="display:flex;gap:6px;align-items:center;padding:10px 0"><input type="checkbox" style="width:auto" ${rPosOnly?'checked':''} onchange="rPosOnly=this.checked;renderReport()"> Village list: positives only</label></div></div>`;
+ let [from,to,label]=period();
+ if(rVill)label+=' – '+rVill;
+ const vs=Object.values(D.visits).filter(v=>v.date>=from&&v.date<=to&&(!rVill||(v.vill||'(not entered)')===rVill)).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));
  const bt={},bd={},vill={},ref={};let nT=0,nP=0,m=0,f=0;
  vs.forEach(v=>{
   v.sex==='F'?f++:m++;ref[v.ref||'-']=(ref[v.ref||'-']||0)+1;
@@ -519,12 +523,28 @@ function renderReport(){
  ${malSp.some(s=>s[1])?`<div class="card"><h3>Malaria species</h3><table><tr>${malSp.map(s=>`<th class="n">${s[0]}</th>`).join('')}<th class="n">Total</th></tr><tr>${malSp.map(s=>`<td class="n">${s[1]}</td>`).join('')}<td class="n"><b>${malSp.reduce((a,s)=>a+s[1],0)}</b></td></tr></table></div>`:''}
  ${villDis.length?`<div class="card"><h3>Village-wise positive patients</h3><div class="tw"><table><tr><th>Village</th>${villDis.map(d=>`<th class="n">${esc(d)}</th>`).join('')}</tr>
  ${Object.entries(vill).sort().map(([k,o])=>`<tr><td>${esc(k)}</td>${villDis.map(d=>`<td class="n ${o[d]?'pos':''}">${o[d]||''}</td>`).join('')}</tr>`).join('')}</table></div></div>`:''}
+ ${villPatHTML(vs)}
  ${vs.length?`<div class="card"><h3>Referral source</h3><table><tr>${Object.keys(ref).map(k=>`<th class="n">${esc(k)}</th>`).join('')}</tr><tr>${Object.values(ref).map(n=>`<td class="n">${n}</td>`).join('')}</tr></table></div>`:''}
  <div class="card"><h3>Kit stock statement</h3><div class="tw"><table><tr><th>Item</th><th class="n">Opening</th><th class="n">Received</th><th class="n">Used (tests)</th><th class="n">Wasted / Issued</th><th class="n">Closing</th></tr>
  ${stockRows.map(r=>`<tr><td>${esc(r.i.name)}</td><td class="n">${r.op}</td><td class="n">${r.in}</td><td class="n">${r.used}</td><td class="n">${r.out}</td><td class="n ${r.cl<=+r.i.min?'pos':''}">${r.cl}</td></tr>`).join('')||'<tr><td colspan="6">No stock data</td></tr>'}</table></div></div>
  ${vs.length?`<div class="card"><h3>Positive line list</h3><div class="tw"><table><tr><th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Village</th><th>Test – Result</th></tr>
  ${vs.filter(v=>(v.tests||[]).some(x=>x.pos)).map(v=>`<tr><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.vill||'')}</td><td>${(v.tests||[]).filter(x=>x.pos).map(x=>esc(x.name+': '+x.res)).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="6">No positives</td></tr>'}</table></div></div>`:''}`;
  $('#repOut').innerHTML=html;
+}
+function villPatHTML(vs){
+ const g={};vs.filter(v=>!rPosOnly||(v.tests||[]).some(x=>x.pos)).forEach(v=>{const k=v.vill||'(not entered)';(g[k]=g[k]||[]).push(v)});
+ const ks=Object.keys(g).sort();if(!ks.length)return '';
+ return `<div class="card"><h3>Village-wise patient list${rPosOnly?' (positives only)':''}</h3>`+ks.map(k=>{
+  const l=g[k],pc=l.filter(v=>(v.tests||[]).some(x=>x.pos)).length;
+  return `<div style="margin:10px 0 4px;font-weight:700;color:var(--p)">${esc(k)} <span class="muted">– ${l.length} patient(s), ${pc} positive</span></div>
+  <div class="tw"><table><tr><th>#</th><th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Mobile</th><th>Tests – Result</th></tr>
+  ${l.map((v,i)=>`<tr><td>${i+1}</td><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.mob||'')}</td><td>${(v.tests||[]).map(x=>`<span class="${x.pos?'pos':''}">${esc(x.name)}: ${esc(x.res)}</span>`).join('<br>')}</td></tr>`).join('')}</table></div>`;
+ }).join('')+`</div>`;
+}
+function csvVillage(){
+ const r=lastRep,rows=[[D.cfg.phc],[r.label],[],['Village','Date','Lab No','Name','Age','Sex','Mobile','Test','Result','Positive']];
+ [...r.vs].filter(v=>!rPosOnly||(v.tests||[]).some(x=>x.pos)).sort((a,b)=>(a.vill||'').localeCompare(b.vill||'')||a.date.localeCompare(b.date)).forEach(v=>(v.tests||[]).forEach(x=>rows.push([v.vill||'(not entered)',fmt(v.date),v.labno,v.name,v.age,v.sex,v.mob,x.name,x.res,x.pos?'Yes':'No'])));
+ dl(`Lab_Villagewise_${r.from}_${r.to}.csv`,rows);
 }
 function printReport(){
  printHTML(`<div class="ph"><b>${esc(D.cfg.phc)}</b>${D.cfg.dist?'<br>'+esc(D.cfg.dist):''}<br><b>LABORATORY ${esc(lastRep.label.toUpperCase())}</b></div>`+$('#repOut').innerHTML.replace(/<h3>.*?<\/h3>/,'')+
