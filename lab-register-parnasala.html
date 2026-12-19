@@ -634,6 +634,8 @@ function openSettings(){
  <h3>Cloud sync (Firebase)</h3>
  <p class="muted">${fb?'✅ Connected config saved on this device.':'Not connected – data is saved on this device only.'} Paste the firebaseConfig from Firebase console (must include databaseURL).</p>
  <textarea id="sFb" placeholder='const firebaseConfig = { apiKey: "...", authDomain: "...", databaseURL: "https://....firebasedatabase.app", projectId: "..." };'>${esc(fb?JSON.stringify(JSON.parse(fb),null,1):'')}</textarea>
+ ${fb?`<div class="card" style="background:#eef7f0;margin-top:8px"><b>📲 Connect other phones / PCs</b><p class="muted" style="margin:4px 0">Send this link to the other device and open it there – it connects automatically.</p>
+ <div class="flex"><button class="btn sm" onclick="copyLink()">📋 Copy link</button><button class="btn sm" style="background:#25d366" onclick="waLink()">WhatsApp</button></div></div>`:''}
  <div class="flex" style="margin-top:8px"><button class="btn sm" onclick="saveFb()">Connect</button>${fb?'<button class="btn red sm" onclick="localStorage.removeItem(LSFB);location.reload()">Disconnect</button>':''}</div>
  <hr style="margin:18px 0;border:0;border-top:1px solid var(--bd)">
  <h3>Tests master</h3><div class="tw"><table><tr><th>Test</th><th>Disease</th><th>Kit</th><th></th></tr>
@@ -660,6 +662,9 @@ function saveFb(){
  if(!c.databaseURL||!c.apiKey)return toast('Config must include apiKey and databaseURL');
  localStorage.setItem(LSFB,JSON.stringify(c));location.reload();
 }
+function connLink(){const c=localStorage.getItem(LSFB);return location.origin+location.pathname+'#cfg='+btoa(unescape(encodeURIComponent(c)))}
+function copyLink(){const l=connLink();(navigator.clipboard?navigator.clipboard.writeText(l):Promise.reject()).then(()=>toast('Link copied – send it to the other device')).catch(()=>prompt('Copy this link:',l))}
+function waLink(){window.open('https://wa.me/?text='+encodeURIComponent('Lab Register – '+D.cfg.phc+' (tap to open & connect):\n'+connLink()),'_blank')}
 function addTest(){
  const n=$('#ntName').value.trim(),d=$('#ntDis').value.trim();if(!n||!d)return toast('Enter test name and disease');
  const id='t'+uid();put('tests',id,{id,name:n,disease:d,item:$('#ntItem').value,type:$('#ntType').value,lo:$('#ntLo').value,hi:$('#ntHi').value,unit:$('#ntUnit').value.trim(),o:99});
@@ -679,6 +684,10 @@ function restore(inp){
 /* ================== FIREBASE SYNC ================== */
 function setSync(t){$('#sync').textContent=t}
 (function initFB(){
+ if(location.hash.startsWith('#cfg=')){
+  try{const j=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(5)))));if(j.apiKey&&j.databaseURL){localStorage.setItem(LSFB,JSON.stringify(j));setTimeout(()=>toast('✅ This device is now connected to cloud'),500)}}catch(e){toast('Invalid connect link')}
+  history.replaceState(null,'',location.pathname+location.search);
+ }
  let c=null;try{c=JSON.parse(localStorage.getItem(LSFB))}catch(e){}
  if(!c){setSync('Local');return}
  if(typeof firebase==='undefined'){setSync('Cloud blocked');toast('Firebase could not load (ad-blocker?). Working offline.');return}
