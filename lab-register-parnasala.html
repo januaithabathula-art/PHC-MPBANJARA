@@ -40,6 +40,8 @@ textarea{min-height:90px;font-family:monospace;font-size:12px}
 .trow label{display:flex;align-items:center;gap:8px;font-size:14.5px}
 .trow input[type=checkbox]{width:20px;height:20px;margin:0}
 .trow .rc{display:none;margin-top:7px}.trow.on{border-color:var(--p2);background:#f0f8fa}.trow.on .rc{display:block}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.pg{grid-column:1/-1;font-weight:600;color:var(--p);font-size:13px;margin-top:4px}
+.pp span{display:block;font-size:12px;color:var(--m);margin-bottom:2px}.pp i{font-style:normal;font-size:11px}.pp input,.pp select{padding:8px}
 .trow .stk{margin-left:auto;font-size:11.5px;color:var(--m)}.trow .stk.low{color:var(--bad);font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{border:1px solid var(--bd);padding:6px 7px;text-align:left}
@@ -198,6 +200,28 @@ const OPTS={
  dng:['Negative','IgM +ve','IgG +ve','IgM & IgG +ve'],
  bg:['A+','A-','B+','B-','AB+','AB-','O+','O-']
 };
+const PANELS={
+ cbp:[
+  {k:'hb',name:'Haemoglobin',unit:'g/dL',lo:12,hi:17},
+  {k:'tlc',name:'Total WBC Count',unit:'cells/cumm',lo:4000,hi:11000},
+  {k:'rbc',name:'Total RBC Count',unit:'million/cumm',lo:4.0,hi:6.0},
+  {k:'plt',name:'Platelet Count',unit:'lakhs/cumm',lo:1.5,hi:4.5},
+  {k:'pcv',name:'PCV / Haematocrit',unit:'%',lo:36,hi:50},
+  {k:'neu',name:'Neutrophils',unit:'%',lo:40,hi:75,g:'Differential Count'},
+  {k:'lym',name:'Lymphocytes',unit:'%',lo:20,hi:40,g:'Differential Count'},
+  {k:'eos',name:'Eosinophils',unit:'%',lo:1,hi:6,g:'Differential Count'},
+  {k:'mon',name:'Monocytes',unit:'%',lo:2,hi:10,g:'Differential Count'},
+  {k:'bas',name:'Basophils',unit:'%',lo:0,hi:1,g:'Differential Count'},
+  {k:'mcv',name:'MCV',unit:'fL',lo:80,hi:100,g:'RBC Indices'},
+  {k:'mch',name:'MCH',unit:'pg',lo:27,hi:32,g:'RBC Indices'},
+  {k:'mchc',name:'MCHC',unit:'g/dL',lo:32,hi:36,g:'RBC Indices'},
+  {k:'rdw',name:'RDW-CV',unit:'%',lo:11.5,hi:14.5,g:'RBC Indices'}
+ ],
+ urine:[
+  {k:'sug',name:'Urine Sugar',opts:['Nil','+','++','+++','++++']},
+  {k:'alb',name:'Urine Albumin',opts:['Nil','+','++','+++','++++']}
+ ]
+};
 const TYPES={pn:'Positive / Negative',mal:'Malaria (Neg/Pf/Pv/Mixed)',dng:'Dengue IgM/IgG',val:'Numeric value (Hb, Sugar)',bg:'Blood group'};
 
 const DEF_ITEMS=[
@@ -209,7 +233,7 @@ const DEF_ITEMS=[
  ['syp','Syphilis RDT Kit','tests',20],['upt','Urine Pregnancy Test Card','cards',30],
  ['hbstrip','Haemoglobin Strips','strips',50],['glu','Glucometer Strips','strips',100],
  ['sput','Sputum Containers','pcs',20],['udip','Urine Dipsticks (Alb/Sugar)','strips',50],
- ['lancet','Lancets','pcs',200],['bgsera','Blood Grouping Antisera','sets',2]
+ ['edta','EDTA Vials (CBP)','pcs',50],['lancet','Lancets','pcs',200],['bgsera','Blood Grouping Antisera','sets',2]
 ];
 const DEF_TESTS=[
  ['mrdt','Malaria RDT (Bivalent)','Malaria','mrdt','mal'],
@@ -227,7 +251,8 @@ const DEF_TESTS=[
  ['hb','Haemoglobin','Anaemia','hbstrip','val',11,'','g/dL'],
  ['rbs','Blood Sugar (RBS)','Diabetes','glu','val',70,200,'mg/dL'],
  ['afb','Sputum AFB (TB)','Tuberculosis','sput','pn'],
- ['urine','Urine Albumin / Sugar','Urine Abnormality','udip','pn'],
+ ['cbp','CBP (Complete Blood Picture)','CBP Abnormal','edta','panel'],
+ ['urine','Urine Sugar & Albumin','Urine Abnormality','udip','panel'],
  ['bg','Blood Grouping & Rh','Blood Group','','bg']
 ];
 
@@ -236,14 +261,22 @@ let D, db=null, cloudReady=false;
 function seed(){
  const d={cfg:{phc:'PHC Parnasala',lt:'',mo:'',prefix:'PRN',dist:'Bhadradri Kothagudem'},items:{},tests:{},txns:{},visits:{}};
  DEF_ITEMS.forEach((a,i)=>d.items[a[0]]={id:a[0],name:a[1],unit:a[2],min:a[3],o:i});
- DEF_TESTS.forEach((a,i)=>d.tests[a[0]]={id:a[0],name:a[1],disease:a[2],item:a[3],type:a[4],lo:a[5]??'',hi:a[6]??'',unit:a[7]||'',o:i});
+ DEF_TESTS.forEach((a,i)=>d.tests[a[0]]=defTest(a,i));
  return d;
+}
+function defTest(a,i){const t={id:a[0],name:a[1],disease:a[2],item:a[3],type:a[4],lo:a[5]??'',hi:a[6]??'',unit:a[7]||'',o:i};if(a[4]==='panel')t.params=PANELS[a[0]];return t}
+function migrate(){
+ const ch=[];
+ DEF_ITEMS.forEach((a,i)=>{if(!D.items[a[0]]){D.items[a[0]]={id:a[0],name:a[1],unit:a[2],min:a[3],o:i};ch.push(['items',a[0]])}});
+ DEF_TESTS.forEach((a,i)=>{const t=D.tests[a[0]];if(!t||(a[4]==='panel'&&(t.type!=='panel'||!t.params||t.params.length!==PANELS[a[0]].length))){D.tests[a[0]]=defTest(a,i);ch.push(['tests',a[0]])}});
+ if(ch.length){persist();if(db)ch.forEach(([c,id])=>db.ref(`${ROOT}/${c}/${id}`).set(D[c][id]))}
 }
 function norm(d){d=d||{};['items','tests','txns','visits'].forEach(k=>d[k]=d[k]||{});d.cfg=Object.assign({phc:'PHC Parnasala',lt:'',mo:'',prefix:'PRN',dist:''},d.cfg||{});return d}
 try{D=JSON.parse(localStorage.getItem(LS))}catch(e){}
 D=D?norm(D):seed();
 const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){}};
 persist();
+migrate();
 
 function put(coll,id,obj){D[coll][id]=obj;persist();if(db)db.ref(`${ROOT}/${coll}/${id}`).set(obj).catch(e=>toast('Cloud save failed: '+e.message))}
 function del(coll,id){delete D[coll][id];persist();if(db)db.ref(`${ROOT}/${coll}/${id}`).remove()}
@@ -253,8 +286,18 @@ const items=()=>Object.values(D.items).sort((a,b)=>(a.o??99)-(b.o??99)||a.name.l
 const tests=()=>Object.values(D.tests).sort((a,b)=>(a.o??99)-(b.o??99)||a.name.localeCompare(b.name));
 const visits=()=>Object.values(D.visits).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
 
+function pflag(p,v){if(v===''||v==null)return '';if(p.opts)return v!==p.opts[0]?'A':'';const n=+v;if(p.lo!==''&&p.lo!=null&&n<+p.lo)return 'L';if(p.hi!==''&&p.hi!=null&&n>+p.hi)return 'H';return ''}
+const FL={L:' ↓',H:' ↑',A:''};
+function resText(x,full){
+ if(x.type!=='panel'||typeof x.res!=='object')return String(x.res??'');
+ const ps=(x.params||[]).filter(p=>x.res[p.k]!==''&&x.res[p.k]!=null);
+ const show=full?ps:ps.filter(p=>pflag(p,x.res[p.k]));
+ if(!show.length)return full?'':'Normal';
+ return show.map(p=>`${p.name} ${x.res[p.k]}${p.unit&&!p.opts?' '+p.unit:''}${FL[pflag(p,x.res[p.k])]||''}`).join('; ');
+}
 function isPos(t,v){
  if(v===''||v==null)return false;
+ if(t.type==='panel')return (t.params||[]).some(p=>pflag(p,v[p.k]));
  if(t.type==='pn')return v==='Positive';
  if(t.type==='mal'||t.type==='dng')return v!=='Negative';
  if(t.type==='val'){const n=+v;return (t.lo!==''&&n<+t.lo)||(t.hi!==''&&n>+t.hi)}
@@ -342,7 +385,7 @@ function renderHome(){
 function visitItem(v){
  return `<div class="it" onclick="openSlip('${v.id}')"><div style="flex:1"><div class="nm">${esc(v.name)} <span class="muted">${esc(v.age||'')}${v.age?'y':''} ${esc(v.sex)}</span></div>
  <div class="sub">${esc(v.labno)} · ${fmt(v.date)} · ${esc(v.vill||'')}</div>
- <div>${(v.tests||[]).map(x=>`<span class="pill ${x.pos?'pos':''}">${esc(x.name)}: ${esc(x.res)}</span>`).join('')}</div></div></div>`;
+ <div>${(v.tests||[]).map(x=>`<span class="pill ${x.pos?'pos':''}">${esc(x.name)}: ${esc(resText(x))}</span>`).join('')}</div></div></div>`;
 }
 
 /* ================== NEW TEST FORM ================== */
@@ -353,6 +396,9 @@ function nextLab(date){
  return pre+String(mx+1).padStart(3,'0');
 }
 function resCtl(t,v){
+ if(t.type==='panel'){v=v&&typeof v==='object'?v:{};let g0='';
+  return `<div class="pgrid">${(t.params||[]).map(p=>{const gh=p.g&&p.g!==g0?`<div class="pg">${esc(p.g)}</div>`:'';g0=p.g||g0;
+   return gh+`<label class="pp"><span>${esc(p.name)}${p.unit?' <i>('+esc(p.unit)+')</i>':''}</span>${p.opts?`<select data-k="${p.k}">${['',...p.opts].map(o=>`<option ${o===v[p.k]?'selected':''} value="${esc(o)}">${o||'–'}</option>`).join('')}</select>`:`<input data-k="${p.k}" type="number" step="any" inputmode="decimal" value="${esc(v[p.k]??'')}" placeholder="${p.lo}–${p.hi}">`}</label>`}).join('')}</div>`;}
  if(t.type==='val')return `<input type="number" step="any" inputmode="decimal" placeholder="Value ${esc(t.unit)}" value="${esc(v??'')}">`;
  return `<select>${['',...OPTS[t.type]].map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${x||'– select result –'}</option>`).join('')}</select>`;
 }
@@ -388,9 +434,12 @@ function saveVisit(){
  const rows=[...document.querySelectorAll('.trow.on')];if(!rows.length)return toast('Select at least one test');
  const out=[];
  for(const r of rows){
-  const t=D.tests[r.dataset.id],val=r.querySelector('.rc input,.rc select').value.trim();
-  if(val==='')return toast('Enter result for '+t.name);
-  out.push({t:t.id,name:t.name,dis:t.disease,item:t.item||'',type:t.type,res:val,unit:t.unit||'',lo:t.lo??'',hi:t.hi??'',pos:isPos(t,val)});
+  const t=D.tests[r.dataset.id];let val;
+  if(t.type==='panel'){val={};r.querySelectorAll('[data-k]').forEach(e=>{if(e.value.trim()!=='')val[e.dataset.k]=e.value.trim()});if(!Object.keys(val).length)return toast('Enter at least one value for '+t.name)}
+  else{val=r.querySelector('.rc input,.rc select').value.trim();if(val==='')return toast('Enter result for '+t.name)}
+  const o={t:t.id,name:t.name,dis:t.disease,item:t.item||'',type:t.type,res:val,unit:t.unit||'',lo:t.lo??'',hi:t.hi??'',pos:isPos(t,val)};
+  if(t.type==='panel')o.params=t.params;
+  out.push(o);
  }
  const old=editing?D.visits[editing]:null;
  const id=editing||uid();
@@ -411,7 +460,7 @@ function slipHTML(v){
  <tr><td><b>Village:</b> ${esc(v.vill||'-')}</td><td><b>Referred by:</b> ${esc(v.ref||'-')}</td></tr>
  ${v.mob||v.note?`<tr><td><b>Mobile:</b> ${esc(v.mob||'-')}</td><td><b>Remarks:</b> ${esc(v.note||'-')}</td></tr>`:''}</table>
  <table><tr><th>#</th><th>Test</th><th>Result</th><th>Unit</th><th>Ref. range</th></tr>
- ${(v.tests||[]).map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td class="${x.pos?'pos':''}">${esc(x.res)}${x.pos&&x.type==='val'?' *':''}</td><td>${esc(x.unit)}</td><td>${refRange(x)}</td></tr>`).join('')}</table>
+ ${(v.tests||[]).map((x,i)=>x.type==='panel'?`<tr><td>${i+1}</td><td colspan="4"><b>${esc(x.name)}</b></td></tr>`+(x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').map(p=>{const f=pflag(p,x.res[p.k]);return `<tr><td></td><td style="padding-left:16px">${esc(p.name)}</td><td class="${f?'pos':''}">${esc(x.res[p.k])}${f==='L'?' (L)':f==='H'?' (H)':''}</td><td>${esc(p.unit||'')}</td><td>${p.opts?esc(p.opts[0]):esc(p.lo+' – '+p.hi)}</td></tr>`}).join(''):`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td class="${x.pos?'pos':''}">${esc(x.res)}${x.pos&&x.type==='val'?' *':''}</td><td>${esc(x.unit)}</td><td>${refRange(x)}</td></tr>`).join('')}</table>
  <div style="display:flex;justify-content:space-between;margin-top:40px"><div>Lab Technician<br><b>${esc(D.cfg.lt||'')}</b></div><div style="text-align:right">Medical Officer<br><b>${esc(D.cfg.mo||'')}</b></div></div></div>`;
 }
 function openSlip(id){
@@ -550,7 +599,7 @@ function renderReport(){
    nT++;if(x.pos)nP++;
    const o=bt[x.t]||(bt[x.t]={name:x.name,dis:x.dis,type:x.type,n:0,m:0,f:0,pos:0,pm:0,pf:0,sp:{}});
    o.n++;v.sex==='F'?o.f++:o.m++;
-   if(x.pos){o.pos++;v.sex==='F'?o.pf++:o.pm++;if(x.type==='mal'||x.type==='dng')o.sp[x.res]=(o.sp[x.res]||0)+1;posDis.add(x.dis)}
+   if(x.pos){o.pos++;v.sex==='F'?o.pf++:o.pm++;if(x.type==='mal'||x.type==='dng')o.sp[x.res]=(o.sp[x.res]||0)+1;if(x.type==='panel')(x.params||[]).forEach(p=>{const f=pflag(p,x.res[p.k]);if(f){const k=p.name+(f==='L'?' low':f==='H'?' high':' '+x.res[p.k]);o.sp[k]=(o.sp[k]||0)+1}});posDis.add(x.dis)}
    const d=bd[x.dis]||(bd[x.dis]={tested:new Set(),pos:new Set(),n:0});d.n++;d.tested.add(v.id);if(x.pos)d.pos.add(v.id);
   });
   posDis.forEach(ds=>{const k=v.vill||'(not entered)';vill[k]=vill[k]||{};vill[k][ds]=(vill[k][ds]||0)+1});
@@ -582,7 +631,7 @@ function renderReport(){
  <div class="card"><h3>Kit stock statement</h3><div class="tw"><table><tr><th>Item</th><th class="n">Opening</th><th class="n">Rcvd from ${esc(storeName())}</th><th class="n">Rcvd other</th><th class="n">Used (tests)</th><th class="n">Wasted / Issued</th><th class="n">Closing (Lab)</th><th class="n">${esc(storeName())} balance</th></tr>
  ${stockRows.map(r=>`<tr><td>${esc(r.i.name)}</td><td class="n">${r.op}</td><td class="n">${r.inS}</td><td class="n">${r.in-r.inS}</td><td class="n">${r.used}</td><td class="n">${r.out}</td><td class="n ${r.cl<=+r.i.min?'pos':''}">${r.cl}</td><td class="n ${r.sb<=+r.i.min?'pos':''}">${r.sb}</td></tr>`).join('')||'<tr><td colspan="8">No stock data</td></tr>'}</table></div></div>
  ${vs.length?`<div class="card"><h3>Positive line list</h3><div class="tw"><table><tr><th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Village</th><th>Test – Result</th></tr>
- ${vs.filter(v=>(v.tests||[]).some(x=>x.pos)).map(v=>`<tr><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.vill||'')}</td><td>${(v.tests||[]).filter(x=>x.pos).map(x=>esc(x.name+': '+x.res)).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="6">No positives</td></tr>'}</table></div></div>`:''}`;
+ ${vs.filter(v=>(v.tests||[]).some(x=>x.pos)).map(v=>`<tr><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.vill||'')}</td><td>${(v.tests||[]).filter(x=>x.pos).map(x=>esc(x.name+': '+resText(x))).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="6">No positives</td></tr>'}</table></div></div>`:''}`;
  $('#repOut').innerHTML=html;
 }
 function villPatHTML(vs){
@@ -592,12 +641,12 @@ function villPatHTML(vs){
   const l=g[k],pc=l.filter(v=>(v.tests||[]).some(x=>x.pos)).length;
   return `<div style="margin:10px 0 4px;font-weight:700;color:var(--p)">${esc(k)} <span class="muted">– ${l.length} patient(s), ${pc} positive</span></div>
   <div class="tw"><table><tr><th>#</th><th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Mobile</th><th>Tests – Result</th></tr>
-  ${l.map((v,i)=>`<tr><td>${i+1}</td><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.mob||'')}</td><td>${(v.tests||[]).map(x=>`<span class="${x.pos?'pos':''}">${esc(x.name)}: ${esc(x.res)}</span>`).join('<br>')}</td></tr>`).join('')}</table></div>`;
+  ${l.map((v,i)=>`<tr><td>${i+1}</td><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.mob||'')}</td><td>${(v.tests||[]).map(x=>`<span class="${x.pos?'pos':''}">${esc(x.name)}: ${esc(resText(x))}</span>`).join('<br>')}</td></tr>`).join('')}</table></div>`;
  }).join('')+`</div>`;
 }
 function csvVillage(){
  const r=lastRep,rows=[[D.cfg.phc],[r.label],[],['Village','Date','Lab No','Name','Age','Sex','Mobile','Test','Result','Positive']];
- [...r.vs].filter(v=>!rPosOnly||(v.tests||[]).some(x=>x.pos)).sort((a,b)=>(a.vill||'').localeCompare(b.vill||'')||a.date.localeCompare(b.date)).forEach(v=>(v.tests||[]).forEach(x=>rows.push([v.vill||'(not entered)',fmt(v.date),v.labno,v.name,v.age,v.sex,v.mob,x.name,x.res,x.pos?'Yes':'No'])));
+ [...r.vs].filter(v=>!rPosOnly||(v.tests||[]).some(x=>x.pos)).sort((a,b)=>(a.vill||'').localeCompare(b.vill||'')||a.date.localeCompare(b.date)).forEach(v=>(v.tests||[]).forEach(x=>rows.push([v.vill||'(not entered)',fmt(v.date),v.labno,v.name,v.age,v.sex,v.mob,x.name,resText(x,true),x.pos?'Yes':'No'])));
  dl(`Lab_Villagewise_${r.from}_${r.to}.csv`,rows);
 }
 function printReport(){
@@ -619,7 +668,7 @@ function csvSummary(){
 }
 function csvLineList(){
  const r=lastRep,rows=[['Date','Lab No','Name','Age','Sex','Mobile','Village','Referred by','Test','Disease','Result','Unit','Positive/Abnormal','Remarks']];
- r.vs.forEach(v=>(v.tests||[]).forEach(x=>rows.push([fmt(v.date),v.labno,v.name,v.age,v.sex,v.mob,v.vill,v.ref,x.name,x.dis,x.res,x.unit,x.pos?'Yes':'No',v.note])));
+ r.vs.forEach(v=>(v.tests||[]).forEach(x=>rows.push([fmt(v.date),v.labno,v.name,v.age,v.sex,v.mob,v.vill,v.ref,x.name,x.dis,resText(x,true),x.unit,x.pos?'Yes':'No',v.note])));
  dl(`Lab_LineList_${r.from}_${r.to}.csv`,rows);
 }
 
@@ -701,7 +750,7 @@ function setSync(t){$('#sync').textContent=t}
   db.ref(ROOT).on('value',snap=>{
    const v=snap.val();
    if(!v||!v.tests){db.ref(ROOT).set(D);return} // first time: upload this device's data
-   D=norm(v);persist();
+   D=norm(v);persist();migrate();
    if(page!=='new')render(); else {$('#hSub').textContent=D.cfg.phc}
   },e=>{setSync('Cloud error');toast('Firebase: '+e.message)});
  }catch(e){setSync('Cloud error');toast('Firebase: '+e.message)}
