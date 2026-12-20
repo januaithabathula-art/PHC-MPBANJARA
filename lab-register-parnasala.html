@@ -467,9 +467,30 @@ function openSlip(id){
  const v=D.visits[id];if(!v)return;
  showModal(slipHTML(v)+`<div class="flex noprint" style="margin-top:14px">
  <button class="btn sm" onclick="printHTML(slipHTML(D.visits['${id}']))">🖨 Print</button>
+ <button class="btn sm" style="background:#25d366" onclick="waReport('${id}')">📲 WhatsApp${v.mob?'':' (add no.)'}</button>
  <button class="btn sec sm" onclick="editVisit('${id}')">✏ Edit</button>
  <button class="btn red sm" onclick="delVisit('${id}')">🗑 Delete</button>
  <button class="btn sec sm" onclick="closeModal()">Close</button></div>`);
+}
+function reportText(v){
+ const L=[`*${D.cfg.phc}${D.cfg.dist?', '+D.cfg.dist:''}*`,`*LABORATORY REPORT*`,``,
+  `Lab No: ${v.labno}`,`Date: ${fmt(v.date)}`,`Name: ${v.name}`,`Age/Sex: ${v.age||'-'} / ${v.sex}`,`Village: ${v.vill||'-'}`,``,`*Results:*`];
+ (v.tests||[]).forEach(x=>{
+  if(x.type==='panel'&&typeof x.res==='object'){L.push(`• *${x.name}*`);(x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);
+   L.push(`   ${p.name}: ${x.res[p.k]}${p.unit?' '+p.unit:''}${f==='L'?' (Low)':f==='H'?' (High)':''}${p.opts?'':` [${p.lo}–${p.hi}]`}`)})}
+  else{const rr=x.type==='val'?refRange(x):'';L.push(`• ${x.name}: ${x.res}${x.unit?' '+x.unit:''}${x.pos&&x.type==='val'?' (Abnormal)':''}${rr?' ['+rr+']':''}`)}
+ });
+ L.push(``,`Lab Technician: ${D.cfg.lt||''}`,`Please show this report to the Medical Officer.`);
+ return L.join('\n');
+}
+function waReport(id){
+ const v=D.visits[id];if(!v)return;
+ let m=(v.mob||'').replace(/\D/g,'');
+ if(!m){m=(prompt('Patient mobile number (10 digits):','')||'').replace(/\D/g,'');if(!m)return;
+  put('visits',id,Object.assign({},v,{mob:m.slice(-10)}))}
+ if(m.length===10)m='91'+m;
+ if(m.length!==12)return toast('Mobile number should be 10 digits');
+ window.open('https://wa.me/'+m+'?text='+encodeURIComponent(reportText(D.visits[id])),'_blank');
 }
 function delVisit(id){if(!confirm('Delete this entry? Kit stock will be added back.'))return;del('visits',id);closeModal();render();toast('Deleted')}
 
