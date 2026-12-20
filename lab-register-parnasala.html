@@ -73,10 +73,15 @@ td.n,th.n{text-align:right}
 .ph{text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px}
 .ph b{font-size:17px}
 #printArea{display:none}
+.rcp{font-family:'Courier New',monospace;font-size:11.5px;line-height:1.35;color:#000}
+.rcp .c{text-align:center}.rcp hr{border:0;border-top:1px dashed #000;margin:4px 0}
+.rcp table{width:100%;border-collapse:collapse;font-size:11px}.rcp td{border:0;padding:1px 0;vertical-align:top}
+.rcp td.r{text-align:right;white-space:nowrap}.rcp b{font-weight:700}
 @media print{
  body{background:#fff;padding:0;font-size:12px}
  body.pa>*:not(#printArea){display:none!important}
  body.pa #printArea{display:block;padding:8px}
+ body.rc #printArea{padding:0;margin:0}
  th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  .noprint{display:none!important}
  table{font-size:11.5px;page-break-inside:auto}tr{page-break-inside:avoid}
@@ -467,10 +472,31 @@ function openSlip(id){
  const v=D.visits[id];if(!v)return;
  showModal(slipHTML(v)+`<div class="flex noprint" style="margin-top:14px">
  <button class="btn sm" onclick="printHTML(slipHTML(D.visits['${id}']))">🖨 Print</button>
+ <button class="btn sm" onclick="printReceipt('${id}')">🧾 Receipt</button>
  <button class="btn sm" style="background:#25d366" onclick="waReport('${id}')">📲 WhatsApp${v.mob?'':' (add no.)'}</button>
  <button class="btn sec sm" onclick="editVisit('${id}')">✏ Edit</button>
  <button class="btn red sm" onclick="delVisit('${id}')">🗑 Delete</button>
  <button class="btn sec sm" onclick="closeModal()">Close</button></div>`);
+}
+function receiptHTML(v){
+ const row=(a,b,f)=>`<tr><td>${esc(a)}</td><td class="r">${f?'<b>':''}${esc(b)}${f?'</b>':''}</td></tr>`;
+ let t='';
+ (v.tests||[]).forEach(x=>{
+  if(x.type==='panel'&&typeof x.res==='object'){t+=`<tr><td colspan="2"><b>${esc(x.name)}</b></td></tr>`;
+   (x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);
+    t+=row(' '+p.name+(p.opts?'':` (${p.lo}-${p.hi})`),x.res[p.k]+(p.unit&&!p.opts?' '+p.unit:'')+(f==='L'?' L':f==='H'?' H':''),f)})}
+  else t+=row(x.name,x.res+(x.unit?' '+x.unit:'')+(x.pos&&x.type==='val'?' *':''),x.pos);
+ });
+ return `<div class="rcp"><div class="c"><b>${esc(D.cfg.phc)}</b>${D.cfg.dist?'<br>'+esc(D.cfg.dist):''}<br><b>LAB REPORT</b></div><hr>
+ <table>${row('Lab No',v.labno)}${row('Date',fmt(v.date))}${row('Name',v.name)}${row('Age/Sex',(v.age||'-')+'/'+v.sex)}${v.vill?row('Village',v.vill):''}${v.ref?row('Ref by',v.ref):''}</table><hr>
+ <table>${t}</table><hr>
+ <div>Lab Tech: ${esc(D.cfg.lt||'')}</div><div style="margin-top:22px">Signature</div><div class="c" style="margin-top:6px">Show to Medical Officer</div><div>&nbsp;</div></div>`;
+}
+function printReceipt(id){
+ const v=D.visits[id];if(!v)return;const w=D.cfg.paper==='80'?80:58;
+ let st=document.getElementById('pgst');if(!st){st=document.createElement('style');st.id='pgst';document.head.appendChild(st)}
+ st.textContent=`@media print{@page{size:${w}mm auto;margin:1.5mm}body.rc #printArea{width:${w-4}mm}}`;
+ $('#printArea').innerHTML=receiptHTML(v);document.body.classList.add('pa','rc');setTimeout(()=>window.print(),80);
 }
 function reportText(v){
  const L=[`*${D.cfg.phc}${D.cfg.dist?', '+D.cfg.dist:''}*`,`*LABORATORY REPORT*`,``,
@@ -674,8 +700,8 @@ function printReport(){
  printHTML(`<div class="ph"><b>${esc(D.cfg.phc)}</b>${D.cfg.dist?'<br>'+esc(D.cfg.dist):''}<br><b>LABORATORY ${esc(lastRep.label.toUpperCase())}</b></div>`+$('#repOut').innerHTML.replace(/<h3>.*?<\/h3>/,'')+
  `<div style="display:flex;justify-content:space-between;margin-top:40px"><div>Lab Technician<br><b>${esc(D.cfg.lt||'')}</b></div><div style="text-align:right">Medical Officer<br><b>${esc(D.cfg.mo||'')}</b></div></div>`);
 }
-function printHTML(h){$('#printArea').innerHTML=h;document.body.classList.add('pa');setTimeout(()=>window.print(),80)}
-window.addEventListener('afterprint',()=>document.body.classList.remove('pa'));
+function printHTML(h){document.body.classList.remove('rc');const st=document.getElementById('pgst');if(st)st.textContent='';$('#printArea').innerHTML=h;document.body.classList.add('pa');setTimeout(()=>window.print(),80)}
+window.addEventListener('afterprint',()=>{document.body.classList.remove('pa','rc');const st=document.getElementById('pgst');if(st)st.textContent=''});
 function dl(name,rows){
  const csv='\ufeff'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
@@ -700,7 +726,8 @@ function openSettings(){
  <label class="f">PHC name</label><input id="sPhc" value="${esc(D.cfg.phc)}">
  <label class="f">District / Line 2</label><input id="sDist" value="${esc(D.cfg.dist||'')}">
  <div class="row"><div><label class="f">Lab Technician</label><input id="sLt" value="${esc(D.cfg.lt)}"></div><div><label class="f">Medical Officer</label><input id="sMo" value="${esc(D.cfg.mo)}"></div></div>
- <label class="f">Lab No. prefix</label><input id="sPre" value="${esc(D.cfg.prefix)}" maxlength="6">
+ <div class="row"><div><label class="f">Lab No. prefix</label><input id="sPre" value="${esc(D.cfg.prefix)}" maxlength="6"></div>
+ <div><label class="f">Receipt printer paper</label><select id="sPaper"><option value="58" ${D.cfg.paper!=='80'?'selected':''}>58 mm (2 inch)</option><option value="80" ${D.cfg.paper==='80'?'selected':''}>80 mm (3 inch)</option></select></div></div>
  <button class="btn full" onclick="saveCfg()">Save details</button>
  <hr style="margin:18px 0;border:0;border-top:1px solid var(--bd)">
  <h3>Cloud sync (Firebase)</h3>
@@ -728,7 +755,7 @@ function openSettings(){
  <label class="btn sec sm">⬆ Restore<input type="file" accept=".json" style="display:none" onchange="restore(this)"></label></div>
  <button class="btn sec full" onclick="closeModal()">Close</button>`);
 }
-function saveCfg(){D.cfg.phc=$('#sPhc').value.trim()||'PHC';D.cfg.dist=$('#sDist').value.trim();D.cfg.lt=$('#sLt').value.trim();D.cfg.mo=$('#sMo').value.trim();D.cfg.prefix=($('#sPre').value.trim()||'LAB').replace(/[^A-Za-z0-9]/g,'');putCfg();render();toast('Saved')}
+function saveCfg(){D.cfg.phc=$('#sPhc').value.trim()||'PHC';D.cfg.dist=$('#sDist').value.trim();D.cfg.lt=$('#sLt').value.trim();D.cfg.mo=$('#sMo').value.trim();D.cfg.paper=$('#sPaper').value;D.cfg.prefix=($('#sPre').value.trim()||'LAB').replace(/[^A-Za-z0-9]/g,'');putCfg();render();toast('Saved')}
 function saveFb(){
  const s=$('#sFb').value,c={};let m;const re=/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g;while((m=re.exec(s)))c[m[1]]=m[2];
  if(!c.databaseURL||!c.apiKey)return toast('Config must include apiKey and databaseURL');
