@@ -1,0 +1,17 @@
+{
+  "id": "lab-register-parnasala",
+  "name": "Lab Register – PHC Parnasala",
+  "short_name": "Lab Register",
+  "description": "Lab technician register for PHC Parnasala: kit stock, patient tests, disease-wise reports.",
+  "start_url": "lab-register-parnasala.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f5f7",
+  "theme_color": "#0e5a6a",
+  "icons": [
+    { "src": "lab-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "lab-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "lab-icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

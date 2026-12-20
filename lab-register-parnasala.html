@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Lab Register – PHC Parnasala</title>
 <meta name="theme-color" content="#0e5a6a">
-<link rel="manifest" id="mf">
+<link rel="manifest" href="lab-manifest.json">
+<link rel="icon" href="lab-icon-192.png">
+<link rel="apple-touch-icon" href="lab-icon-192.png">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <style>
@@ -91,6 +93,7 @@ td.n,th.n{text-align:right}
 <body>
 <header>
  <h1 id="hTitle">Lab Register<small id="hSub">PHC Parnasala</small></h1>
+ <button class="ib" id="instBtn" style="display:none;font-size:12px" onclick="installApp()">⬇ Install</button>
  <span class="sync" id="sync">Local</span>
  <button class="ib" onclick="openSettings()" aria-label="Settings">⚙</button>
 </header>
@@ -804,12 +807,10 @@ function setSync(t){$('#sync').textContent=t}
  }catch(e){setSync('Cloud error');toast('Firebase: '+e.message)}
 })();
 
-/* ================== PWA MANIFEST ================== */
-(function(){try{
- const icon="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="20" fill="#0e5a6a"/><path d="M38 18h20v6h-3v20l17 28a6 6 0 0 1-5 9H29a6 6 0 0 1-5-9l17-28V24h-3z" fill="#fff"/><path d="M31 64h34l5 9H26z" fill="#e74c3c"/></svg>');
- const m={name:'Lab Register – PHC Parnasala',short_name:'Lab Register',start_url:location.href.split('#')[0],display:'standalone',background_color:'#f2f5f7',theme_color:'#0e5a6a',icons:[{src:icon,sizes:'any',type:'image/svg+xml'}]};
- $('#mf').href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));
-}catch(e){}})();
+/* ================== PWA (installable app + offline) ================== */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('lab-sw.js').catch(()=>{});
+let instEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;const b=document.getElementById('instBtn');if(b)b.style.display=''});
+function installApp(){if(instEvt){instEvt.prompt();instEvt=null;document.getElementById('instBtn').style.display='none'}}
 
 render();
 </script>
