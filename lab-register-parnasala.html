@@ -483,7 +483,9 @@ function openSlip(id){
  showModal(slipHTML(v)+`<div class="flex noprint" style="margin-top:14px">
  <button class="btn sm" onclick="printHTML(slipHTML(D.visits['${id}']))">🖨 Print</button>
  <button class="btn sm" onclick="printReceipt('${id}')">🧾 Receipt</button>
- <button class="btn sm" style="background:#25d366" onclick="waReport('${id}')">📲 WhatsApp${v.mob?'':' (add no.)'}</button>
+ <button class="btn sm" style="background:#25d366" onclick="waReport('${id}')">📲 WhatsApp report</button>
+ <button class="btn sec sm" onclick="waOpenChat('${id}')" title="Open patient's chat first if their number is not saved in your phone">💬 Open chat${v.mob?'':' (add no.)'}</button>
+ <button class="btn sec sm" onclick="waTextReport('${id}')">📝 Text</button>
  <button class="btn sec sm" onclick="editVisit('${id}')">✏ Edit</button>
  <button class="btn red sm" onclick="delVisit('${id}')">🗑 Delete</button>
  <button class="btn sec sm" onclick="closeModal()">Close</button></div>`);
@@ -519,15 +521,63 @@ function reportText(v){
  L.push(``,`Lab Technician: ${D.cfg.lt||''}`,`Please show this report to the Medical Officer.`);
  return L.join('\n');
 }
-function waReport(id){
- const v=D.visits[id];if(!v)return;
- let m=(v.mob||'').replace(/\D/g,'');
- if(!m){m=(prompt('Patient mobile number (10 digits):','')||'').replace(/\D/g,'');if(!m)return;
+function patNo(id){
+ const v=D.visits[id];let m=(v.mob||'').replace(/\D/g,'');
+ if(!m){m=(prompt('Patient mobile number (10 digits):','')||'').replace(/\D/g,'');if(!m)return null;
   put('visits',id,Object.assign({},v,{mob:m.slice(-10)}))}
  if(m.length===10)m='91'+m;
- if(m.length!==12)return toast('Mobile number should be 10 digits');
- window.open('https://wa.me/'+m+'?text='+encodeURIComponent(reportText(D.visits[id])),'_blank');
+ if(m.length!==12){toast('Mobile number should be 10 digits');return null}
+ return m;
 }
+function waTextReport(id){const m=patNo(id);if(m)window.open('https://wa.me/'+m+'?text='+encodeURIComponent(reportText(D.visits[id])),'_blank')}
+/* ---- report as image (looks like the printed report) ---- */
+function reportCanvas(v){
+ const W=900,P=40,RH=36,rows=[];
+ (v.tests||[]).forEach((x,i)=>{
+  if(x.type==='panel'&&typeof x.res==='object'){rows.push({n:(i+1)+'',t:x.name,head:1});
+   (x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);rows.push({t:'   '+p.name,r:x.res[p.k]+(f==='L'?' (L)':f==='H'?' (H)':''),u:p.unit||'',ref:p.opts?p.opts[0]:p.lo+' – '+p.hi,bad:!!f})})}
+  else rows.push({n:(i+1)+'',t:x.name,r:String(x.res)+(x.pos&&x.type==='val'?' *':''),u:x.unit||'',ref:x.type==='val'?refRange(x):'',bad:x.pos});
+ });
+ const H=420+rows.length*RH+125+(v.mob||v.note?0:-32);
+ const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const g=c.getContext('2d');g.scale(2,2);
+ g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';g.textBaseline='middle';
+ const T=(t,x,y,f,al,col)=>{g.font=f;g.fillStyle=col||'#000';g.textAlign=al||'left';g.fillText(t,x,y)};
+ const fit=(t,w,f)=>{g.font=f;if(g.measureText(t).width<=w)return t;while(t.length&&g.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'};
+ const L=(y,w)=>{g.fillStyle='#000';g.fillRect(P,y,W-2*P,w||1)};
+ let y=40;T(D.cfg.phc,W/2,y,'bold 30px Arial','center');y+=36;
+ if(D.cfg.dist){T(D.cfg.dist,W/2,y,'20px Arial','center');y+=32}
+ T('LABORATORY REPORT',W/2,y,'bold 24px Arial','center');y+=26;L(y,3);y+=30;
+ const info=[['Lab No',v.labno,'Date',fmt(v.date)],['Name',v.name,'Age/Sex',(v.age||'-')+' / '+v.sex],['Village',v.vill||'-','Referred by',v.ref||'-']];
+ if(v.mob||v.note)info.push(['Mobile',v.mob||'-','Remarks',v.note||'-']);
+ info.forEach(r=>{T(r[0]+':',P,y,'bold 20px Arial');T(fit(r[1],290,'20px Arial'),P+120,y,'20px Arial');T(r[2]+':',W/2+20,y,'bold 20px Arial');T(fit(r[3],250,'20px Arial'),W/2+150,y,'20px Arial');y+=32});
+ y+=8;const cx=[P,P+40,P+400,P+580,P+700];
+ g.fillStyle='#e6eef1';g.fillRect(P,y,W-2*P,RH);['#','Test','Result','Unit','Ref. range'].forEach((h,i)=>T(h,cx[i]+6,y+RH/2,'bold 19px Arial'));y+=RH;L(y);
+ rows.forEach(r=>{
+  if(r.head){T(r.n,cx[0]+6,y+RH/2,'19px Arial');T(fit(r.t,700,'bold 19px Arial'),cx[1]+6,y+RH/2,'bold 19px Arial')}
+  else{if(r.n)T(r.n,cx[0]+6,y+RH/2,'19px Arial');T(fit(r.t,350,'19px Arial'),cx[1]+6,y+RH/2,'19px Arial');
+   T(fit(r.r,170,'bold 19px Arial'),cx[2]+6,y+RH/2,(r.bad?'bold ':'')+'19px Arial','left',r.bad?'#c0392b':'#000');
+   T(fit(r.u,115,'17px Arial'),cx[3]+6,y+RH/2,'17px Arial');T(fit(r.ref,W-P-cx[4]-6,'17px Arial'),cx[4]+6,y+RH/2,'17px Arial')}
+  y+=RH;g.fillStyle='#ccc';g.fillRect(P,y,W-2*P,1)});
+ y+=70;T('Lab Technician',P,y,'20px Arial');T('Medical Officer',W-P,y,'20px Arial','right');y+=28;
+ T(D.cfg.lt||'',P,y,'bold 20px Arial');T(D.cfg.mo||'',W-P,y,'bold 20px Arial','right');y+=40;
+ T('(L) Low  (H) High – please show this report to the Medical Officer',W/2,y,'italic 16px Arial','center','#555');
+ return c;
+}
+async function waReport(id){
+ const v=D.visits[id];if(!v)return;
+ const blob=await new Promise(r=>reportCanvas(v).toBlob(r,'image/png'));
+ const fname=`Lab_Report_${v.labno}_${(v.name||'').replace(/\W+/g,'_')}.png`;
+ const file=new File([blob],fname,{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){
+  try{await navigator.share({files:[file],title:'Lab Report '+v.labno});return}catch(e){if(e.name==='AbortError')return}
+ }
+ // PC / no share: copy image, open patient's chat, paste with Ctrl+V
+ let copied=false;try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);copied=true}catch(e){}
+ if(!copied){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove()}
+ const m=patNo(id);if(m)window.open('https://wa.me/'+m,'_blank');
+ toast(copied?'Report image copied – in WhatsApp chat press Ctrl+V, then Send':'Report image downloaded – attach it in the WhatsApp chat');
+}
+function waOpenChat(id){const m=patNo(id);if(m)window.open('https://wa.me/'+m,'_blank')}
 function delVisit(id){if(!confirm('Delete this entry? Kit stock will be added back.'))return;del('visits',id);closeModal();render();toast('Deleted')}
 
 /* ================== PATIENTS LIST ================== */
