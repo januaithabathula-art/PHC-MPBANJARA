@@ -187,7 +187,14 @@ td.n,th.n{text-align:right}
 
 <script>
 /* ================== CONFIG / HELPERS ================== */
-const LS='labParnasala_v1', LSFB='labParnasala_fb', ROOT='lab_parnasala';
+const QP=new URLSearchParams(location.search),DIST=QP.has('dist');
+const clean=c=>(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+let PHC=clean(QP.get('phc'))||localStorage.getItem('lab_cur_phc')||'PRN';
+if(clean(QP.get('phc')))localStorage.setItem('lab_cur_phc',PHC);
+if(QP.get('n'))localStorage.setItem('lab_name_'+PHC,QP.get('n'));
+const PHCN=PHC==='PRN'?'PHC Parnasala':(localStorage.getItem('lab_name_'+PHC)||PHC);
+const rootOf=c=>c==='PRN'?'lab_parnasala':'lab_'+c.toLowerCase();
+const LS=PHC==='PRN'?'labParnasala_v1':'lab_'+PHC+'_v1', LSFB='labParnasala_fb', ROOT=rootOf(PHC);
 const DEF_FB={apiKey:"AIzaSyCVw-epUiAxHZa2cFqilveg7gXElyLi-x4",authDomain:"lab-parnasala.firebaseapp.com",databaseURL:"https://lab-parnasala-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"lab-parnasala",storageBucket:"lab-parnasala.firebasestorage.app",messagingSenderId:"198091765342",appId:"1:198091765342:web:cd9933de86daf193bf26cf"};
 const getFB=()=>{const v=localStorage.getItem(LSFB);if(v==='off')return null;try{return v?JSON.parse(v):DEF_FB}catch(e){return DEF_FB}};
 const $=s=>document.querySelector(s);
@@ -267,7 +274,7 @@ const DEF_TESTS=[
 /* ================== DATA ================== */
 let D, db=null, cloudReady=false;
 function seed(){
- const d={cfg:{phc:'PHC Parnasala',lt:'',mo:'',prefix:'PRN',dist:'Bhadradri Kothagudem'},items:{},tests:{},txns:{},visits:{}};
+ const d={cfg:{phc:PHCN,lt:'',mo:'',prefix:PHC,dist:'Bhadradri Kothagudem'},items:{},tests:{},txns:{},visits:{}};
  DEF_ITEMS.forEach((a,i)=>d.items[a[0]]={id:a[0],name:a[1],unit:a[2],min:a[3],o:i});
  DEF_TESTS.forEach((a,i)=>d.tests[a[0]]=defTest(a,i));
  return d;
@@ -279,7 +286,7 @@ function migrate(){
  DEF_TESTS.forEach((a,i)=>{const t=D.tests[a[0]];if(!t||(a[4]==='panel'&&(t.type!=='panel'||!t.params||t.params.length!==PANELS[a[0]].length))){D.tests[a[0]]=defTest(a,i);ch.push(['tests',a[0]])}});
  if(ch.length){persist();if(db)ch.forEach(([c,id])=>db.ref(`${ROOT}/${c}/${id}`).set(D[c][id]))}
 }
-function norm(d){d=d||{};['items','tests','txns','visits'].forEach(k=>d[k]=d[k]||{});d.cfg=Object.assign({phc:'PHC Parnasala',lt:'',mo:'',prefix:'PRN',dist:''},d.cfg||{});return d}
+function norm(d){d=d||{};['items','tests','txns','visits'].forEach(k=>d[k]=d[k]||{});d.cfg=Object.assign({phc:PHCN,lt:'',mo:'',prefix:PHC,dist:''},d.cfg||{});return d}
 try{D=JSON.parse(localStorage.getItem(LS))}catch(e){}
 D=D?norm(D):seed();
 const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){}};
@@ -676,6 +683,7 @@ function renderReport(){
  ${malSp.some(s=>s[1])?`<div class="card"><h3>Malaria species</h3><table><tr>${malSp.map(s=>`<th class="n">${s[0]}</th>`).join('')}<th class="n">Total</th></tr><tr>${malSp.map(s=>`<td class="n">${s[1]}</td>`).join('')}<td class="n"><b>${malSp.reduce((a,s)=>a+s[1],0)}</b></td></tr></table></div>`:''}
  ${villDis.length?`<div class="card"><h3>Village-wise positive patients</h3><div class="tw"><table><tr><th>Village</th>${villDis.map(d=>`<th class="n">${esc(d)}</th>`).join('')}</tr>
  ${Object.entries(vill).sort().map(([k,o])=>`<tr><td>${esc(k)}</td>${villDis.map(d=>`<td class="n ${o[d]?'pos':''}">${o[d]||''}</td>`).join('')}</tr>`).join('')}</table></div></div>`:''}
+ ${disPosHTML(vs)}
  ${villPatHTML(vs)}
  ${vs.length?`<div class="card"><h3>Referral source</h3><table><tr>${Object.keys(ref).map(k=>`<th class="n">${esc(k)}</th>`).join('')}</tr><tr>${Object.values(ref).map(n=>`<td class="n">${n}</td>`).join('')}</tr></table></div>`:''}
  <div class="card"><h3>Kit stock statement</h3><div class="tw"><table><tr><th>Item</th><th class="n">Opening</th><th class="n">Rcvd from ${esc(storeName())}</th><th class="n">Rcvd other</th><th class="n">Used (tests)</th><th class="n">Wasted / Issued</th><th class="n">Closing (Lab)</th><th class="n">${esc(storeName())} balance</th></tr>
@@ -683,6 +691,13 @@ function renderReport(){
  ${vs.length?`<div class="card"><h3>Positive line list</h3><div class="tw"><table><tr><th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Village</th><th>Test – Result</th></tr>
  ${vs.filter(v=>(v.tests||[]).some(x=>x.pos)).map(v=>`<tr><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.vill||'')}</td><td>${(v.tests||[]).filter(x=>x.pos).map(x=>esc(x.name+': '+resText(x))).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="6">No positives</td></tr>'}</table></div></div>`:''}`;
  $('#repOut').innerHTML=html;
+}
+function disPosHTML(vs,instCol){
+ const g={};vs.forEach(v=>(v.tests||[]).filter(x=>x.pos).forEach(x=>{(g[x.dis]=g[x.dis]||[]).push({v,x})}));
+ const ks=Object.keys(g).sort((a,b)=>g[b].length-g[a].length);if(!ks.length)return '';
+ return `<div class="card"><h3>Disease-wise positive patients</h3>`+ks.map(k=>`<div style="margin:10px 0 4px;font-weight:700;color:var(--bad)">${esc(k)} – ${g[k].length} positive</div>
+ <div class="tw"><table><tr><th>#</th>${instCol?'<th>Institution</th>':''}<th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Village</th><th>Mobile</th><th>Result</th></tr>
+ ${g[k].map((o,i)=>`<tr><td>${i+1}</td>${instCol?`<td>${esc(o.v._inst||'')}</td>`:''}<td>${fmt(o.v.date)}</td><td>${esc(o.v.labno)}</td><td>${esc(o.v.name)}</td><td>${esc(o.v.age||'-')}/${esc(o.v.sex)}</td><td>${esc(o.v.vill||'')}</td><td>${esc(o.v.mob||'')}</td><td class="pos">${esc(o.x.name)}: ${esc(resText(o.x))}</td></tr>`).join('')}</table></div>`).join('')+`</div>`;
 }
 function villPatHTML(vs){
  const g={};vs.filter(v=>!rPosOnly||(v.tests||[]).some(x=>x.pos)).forEach(v=>{const k=v.vill||'(not entered)';(g[k]=g[k]||[]).push(v)});
@@ -758,14 +773,14 @@ function openSettings(){
  <label class="btn sec sm">⬆ Restore<input type="file" accept=".json" style="display:none" onchange="restore(this)"></label></div>
  <button class="btn sec full" onclick="closeModal()">Close</button>`);
 }
-function saveCfg(){D.cfg.phc=$('#sPhc').value.trim()||'PHC';D.cfg.dist=$('#sDist').value.trim();D.cfg.lt=$('#sLt').value.trim();D.cfg.mo=$('#sMo').value.trim();D.cfg.paper=$('#sPaper').value;D.cfg.prefix=($('#sPre').value.trim()||'LAB').replace(/[^A-Za-z0-9]/g,'');putCfg();render();toast('Saved')}
+function saveCfg(){setTimeout(()=>{if(db)db.ref('institutions/'+PHC).update({code:PHC,name:D.cfg.phc})},0);D.cfg.phc=$('#sPhc').value.trim()||'PHC';D.cfg.dist=$('#sDist').value.trim();D.cfg.lt=$('#sLt').value.trim();D.cfg.mo=$('#sMo').value.trim();D.cfg.paper=$('#sPaper').value;D.cfg.prefix=($('#sPre').value.trim()||'LAB').replace(/[^A-Za-z0-9]/g,'');putCfg();render();toast('Saved')}
 function saveFb(){
  const s=$('#sFb').value,c={};let m;const re=/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g;while((m=re.exec(s)))c[m[1]]=m[2];
  if(!c.databaseURL||!c.apiKey)return toast('Config must include apiKey and databaseURL');
  localStorage.setItem(LSFB,JSON.stringify(c));location.reload();
 }
 function fbOff(){localStorage.setItem(LSFB,'off');location.reload()}
-function connLink(){const c=JSON.stringify(getFB());return location.origin+location.pathname+'#cfg='+btoa(unescape(encodeURIComponent(c)))}
+function connLink(){const c=JSON.stringify(getFB());return location.origin+location.pathname+'?phc='+PHC+(PHC==='PRN'?'':'&n='+encodeURIComponent(D.cfg.phc))+'#cfg='+btoa(unescape(encodeURIComponent(c)))}
 function copyLink(){const l=connLink();(navigator.clipboard?navigator.clipboard.writeText(l):Promise.reject()).then(()=>toast('Link copied – send it to the other device')).catch(()=>prompt('Copy this link:',l))}
 function waLink(){window.open('https://wa.me/?text='+encodeURIComponent('Lab Register – '+D.cfg.phc+' (tap to open & connect):\n'+connLink()),'_blank')}
 function addTest(){
@@ -784,6 +799,74 @@ function restore(inp){
  r.readAsText(f);
 }
 
+/* ================== DISTRICT DASHBOARD ================== */
+let DI={inst:{},data:{},mode:'day',date:TODAY(),month:TODAY().slice(0,7)};
+async function distInit(){
+ document.querySelector('header .ib[aria-label=Settings]').style.display='none';
+ const H=$('#hTitle');H.firstChild.textContent='District Lab Dashboard';$('#hSub').textContent='Bhadradri Kothagudem – all institutions';
+ document.querySelector('nav').style.display='none';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-home'));
+ const box=$('#p-home');
+ try{
+  if(sessionStorage.getItem('distok')!=='1'){
+   const pin=(await db.ref('district/pin').once('value')).val();
+   if(!pin){const p=prompt('First time: create a district PIN (4–6 digits)');if(!p||!/^\d{4,6}$/.test(p)){box.innerHTML='<div class="card">PIN not set.</div>';return}await db.ref('district/pin').set(p)}
+   else{const p=prompt('Enter district PIN');if(p!==String(pin)){box.innerHTML='<div class="card bad">Wrong PIN. Reload to try again.</div>';return}}
+   sessionStorage.setItem('distok','1');
+  }
+  await distLoad();
+ }catch(e){box.innerHTML='<div class="card bad">Error: '+esc(e.message)+'</div>'}
+}
+async function distLoad(){
+ $('#p-home').innerHTML='<div class="card">Loading all institutions…</div>';
+ DI.inst=(await db.ref('institutions').once('value')).val()||{};
+ if(!DI.inst.PRN){DI.inst.PRN={code:'PRN',name:'PHC Parnasala'};db.ref('institutions/PRN').set(DI.inst.PRN)}
+ const codes=Object.keys(DI.inst);
+ const snaps=await Promise.all(codes.map(c=>db.ref(rootOf(c)).once('value')));
+ DI.data={};codes.forEach((c,i)=>DI.data[c]=norm(snaps[i].val()));
+ distRender();
+}
+function distPeriod(){
+ if(DI.mode==='day')return [DI.date,DI.date,'Daily – '+fmt(DI.date)];
+ if(DI.mode==='week'){const d=new Date(DI.date+'T00:00'),s=addDays(DI.date,-((d.getDay()+6)%7)),e=addDays(s,6);return [s,e,`Week ${fmt(s)} to ${fmt(e)}`]}
+ const [y,m]=DI.month.split('-').map(Number);return [DI.month+'-01',iso(new Date(y,m,0)),'Month – '+new Date(y,m-1,1).toLocaleString('en-IN',{month:'long',year:'numeric'})];
+}
+function distRender(){
+ const [from,to,label]=distPeriod();const codes=Object.keys(DI.inst).sort((a,b)=>(DI.inst[a].name||a).localeCompare(DI.inst[b].name||b));
+ const save=D;const rows=[],allV=[],disSet=new Set();
+ codes.forEach(c=>{D=DI.data[c];const vs=Object.values(D.visits).filter(v=>v.date>=from&&v.date<=to).map(v=>Object.assign({},v,{_inst:DI.inst[c].name||c}));
+  const pd={};let nT=0,nP=0;vs.forEach(v=>{const s=new Set();(v.tests||[]).forEach(x=>{nT++;if(x.pos){nP++;s.add(x.dis)}});s.forEach(d=>{pd[d]=(pd[d]||0)+1;disSet.add(d)})});
+  const low=items().map(i=>({i,s:stockStatus(i)})).filter(o=>o.s.lvl==='indent'||o.s.lvl==='collect');
+  const last=Object.values(D.visits).reduce((m,v)=>v.date>m?v.date:m,'');
+  rows.push({c,name:DI.inst[c].name||c,n:vs.length,nT,nP,pd,low,last});allV.push(...vs)});
+ D=save;
+ const dis=['Malaria','Dengue',...[...disSet].filter(d=>d!=='Malaria'&&d!=='Dengue').sort()];
+ const tot=k=>rows.reduce((a,r)=>a+(typeof k==='function'?k(r):r[k]),0);
+ DI.lastV=allV;DI.label=label;
+ const inp=DI.mode==='month'?`<input type="month" value="${DI.month}" onchange="DI.month=this.value;distRender()">`:`<input type="date" value="${DI.date}" onchange="DI.date=this.value;distRender()">`;
+ $('#p-home').innerHTML=`<div class="card noprint"><div class="seg">${['day','week','month'].map(m=>`<button class="${DI.mode===m?'on':''}" onclick="DI.mode='${m}';distRender()">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>${inp}
+ <div class="flex" style="margin-top:10px"><button class="btn sm" onclick="distLoad()">🔄 Refresh</button><button class="btn sm" onclick="printHTML($('#distOut').innerHTML)">🖨 Print</button><button class="btn sec sm" onclick="distCSV()">⬇ Positive list CSV</button><button class="btn sec sm" onclick="distManage()">🏥 Institutions &amp; links</button></div></div>
+ <div id="distOut"><div class="ph"><b>Bhadradri Kothagudem District – Laboratory Report</b><br>${esc(label)}</div>
+ <div class="grid" style="margin:10px 0"><div class="kpi"><span>Institutions</span><b>${rows.length}</b></div><div class="kpi"><span>Reporting (entries)</span><b>${rows.filter(r=>r.n).length}</b></div><div class="kpi"><span>Patients</span><b>${tot('n')}</b></div><div class="kpi"><span>Tests</span><b>${tot('nT')}</b></div><div class="kpi red"><span>Malaria +ve</span><b>${tot(r=>r.pd.Malaria||0)}</b></div><div class="kpi red"><span>Dengue +ve</span><b>${tot(r=>r.pd.Dengue||0)}</b></div></div>
+ <div class="card"><h3>Institution-wise summary</h3><div class="tw"><table><tr><th>#</th><th>Institution</th><th class="n">Patients</th><th class="n">Tests</th>${dis.map(d=>`<th class="n">${esc(d)} +ve</th>`).join('')}<th>Kit alerts</th><th>Last entry</th></tr>
+ ${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.name)}</td><td class="n">${r.n}</td><td class="n">${r.nT}</td>${dis.map(d=>`<td class="n ${r.pd[d]?'pos':''}">${r.pd[d]||''}</td>`).join('')}<td style="font-size:12px">${r.low.map(o=>`<span class="${o.s.lvl==='indent'?'bad':'warn'}">${esc(o.i.name)} (${o.s.lb})</span>`).join('<br>')}</td><td>${r.last?fmt(r.last):'<span class="bad">No entries</span>'}</td></tr>`).join('')}
+ <tr><th></th><th>Total</th><th class="n">${tot('n')}</th><th class="n">${tot('nT')}</th>${dis.map(d=>`<th class="n">${tot(r=>r.pd[d]||0)}</th>`).join('')}<th></th><th></th></tr></table></div></div>
+ ${disPosHTML(allV,true)||'<div class="card muted">No positive patients in this period.</div>'}</div>`;
+}
+function distCSV(){const rows=[['Bhadradri Kothagudem District'],[DI.label],[],['Disease','Institution','Date','Lab No','Name','Age','Sex','Village','Mobile','Test','Result']];
+ DI.lastV.forEach(v=>(v.tests||[]).filter(x=>x.pos).forEach(x=>rows.push([x.dis,v._inst,fmt(v.date),v.labno,v.name,v.age,v.sex,v.vill,v.mob,x.name,resText(x,true)])));
+ rows.splice(4,rows.length-4,...rows.slice(4).sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1])));dl(`District_Positives_${DI.label.replace(/\W+/g,'_')}.csv`,rows)}
+const instLink=c=>location.origin+location.pathname+'?phc='+c+(c==='PRN'?'':'&n='+encodeURIComponent(DI.inst[c]?.name||c));
+function distManage(){
+ const codes=Object.keys(DI.inst).sort((a,b)=>(DI.inst[a].name||a).localeCompare(DI.inst[b].name||b));
+ showModal(`<h3>🏥 Institutions (${codes.length})</h3><p class="muted">Each institution has its own link. Send it to that Lab Technician – their app opens straight into their own register.</p>
+ <div class="tw"><table><tr><th>Code</th><th>Institution</th><th></th></tr>${codes.map(c=>`<tr><td>${esc(c)}</td><td>${esc(DI.inst[c].name||'')}</td><td style="white-space:nowrap"><button class="btn sec sm" onclick="navigator.clipboard.writeText(instLink('${c}')).then(()=>toast('Link copied'),()=>prompt('Copy link:',instLink('${c}')))">📋</button> <button class="btn sm" style="background:#25d366" onclick="window.open('https://wa.me/?text='+encodeURIComponent('Lab Register – '+DI.inst['${c}'].name+':\\n'+instLink('${c}')),'_blank')">WA</button></td></tr>`).join('')}</table></div>
+ <div class="card" style="background:#f6fafb;margin-top:10px"><h3>+ Add institution</h3><label class="f">Institution name</label><input id="niInst" placeholder="PHC Dummugudem"><label class="f">Short code (2–6 letters, unique)</label><input id="niCode" placeholder="DMG" maxlength="6">
+ <button class="btn full" onclick="addInst()">Add</button></div>
+ <button class="btn sec full" onclick="closeModal()">Close</button>`);
+}
+function addInst(){const n=$('#niInst').value.trim(),c=clean($('#niCode').value);if(!n||c.length<2)return toast('Enter name and code');if(DI.inst[c])return toast('Code '+c+' already used');
+ DI.inst[c]={code:c,name:n};db.ref('institutions/'+c).set(DI.inst[c]);DI.data[c]=norm(null);distManage();distRender();toast(n+' added')}
+
 /* ================== FIREBASE SYNC ================== */
 function setSync(t){$('#sync').textContent=t}
 (function initFB(){
@@ -798,6 +881,8 @@ function setSync(t){$('#sync').textContent=t}
   if(!firebase.apps.length)firebase.initializeApp(c);
   db=firebase.database();
   db.ref('.info/connected').on('value',s=>setSync(s.val()?'☁ Synced':'Offline'));
+  if(DIST){distInit();return}
+  db.ref('institutions/'+PHC).once('value').then(sn=>{if(!sn.val())db.ref('institutions/'+PHC).set({code:PHC,name:D.cfg.phc})});
   db.ref(ROOT).on('value',snap=>{
    const v=snap.val();
    if(!v||!v.tests){db.ref(ROOT).set(D);return} // first time: upload this device's data
@@ -812,7 +897,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 let instEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;const b=document.getElementById('instBtn');if(b)b.style.display=''});
 function installApp(){if(instEvt){instEvt.prompt();instEvt=null;document.getElementById('instBtn').style.display='none'}}
 
-render();
+if(DIST){document.querySelector('nav').style.display='none';$('#p-home').innerHTML='<div class="card">Loading district data…</div>';if(!db)$('#p-home').innerHTML='<div class="card">Cloud connection needed for district dashboard.</div>'}else render();
 </script>
 </body>
 </html>
