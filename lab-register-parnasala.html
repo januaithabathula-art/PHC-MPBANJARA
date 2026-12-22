@@ -189,10 +189,11 @@ td.n,th.n{text-align:right}
 /* ================== CONFIG / HELPERS ================== */
 const QP=new URLSearchParams(location.search),DIST=QP.has('dist');
 const clean=c=>(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-let PHC=clean(QP.get('phc'))||localStorage.getItem('lab_cur_phc')||'PRN';
-if(clean(QP.get('phc')))localStorage.setItem('lab_cur_phc',PHC);
+const FIXED_PHC='PRN',FIXED_NAME='PHC Parnasala'; // this file always opens this PHC
+let PHC=FIXED_PHC||clean(QP.get('phc'))||localStorage.getItem('lab_cur_phc')||'PRN';
+if(!FIXED_PHC&&clean(QP.get('phc')))localStorage.setItem('lab_cur_phc',PHC);
 if(QP.get('n'))localStorage.setItem('lab_name_'+PHC,QP.get('n'));
-const PHCN=PHC==='PRN'?'PHC Parnasala':(localStorage.getItem('lab_name_'+PHC)||PHC);
+const PHCN=FIXED_NAME||(PHC==='PRN'?'PHC Parnasala':(localStorage.getItem('lab_name_'+PHC)||PHC));
 const rootOf=c=>c==='PRN'?'lab_parnasala':'lab_'+c.toLowerCase();
 const LS=PHC==='PRN'?'labParnasala_v1':'lab_'+PHC+'_v1', LSFB='labParnasala_fb', ROOT=rootOf(PHC);
 const DEF_FB={apiKey:"AIzaSyCVw-epUiAxHZa2cFqilveg7gXElyLi-x4",authDomain:"lab-parnasala.firebaseapp.com",databaseURL:"https://lab-parnasala-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"lab-parnasala",storageBucket:"lab-parnasala.firebasestorage.app",messagingSenderId:"198091765342",appId:"1:198091765342:web:cd9933de86daf193bf26cf"};

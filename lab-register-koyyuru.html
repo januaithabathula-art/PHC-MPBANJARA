@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Lab Register – PHC Koyyuru</title>
+<meta name="theme-color" content="#0e5a6a">
+<link rel="manifest" href="lab-manifest-koyyuru.json">
+<link rel="icon" href="lab-icon-192.png">
+<link rel="apple-touch-icon" href="lab-icon-192.png">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root{--p:#0e5a6a;--p2:#13798e;--bg:#f2f5f7;--c:#fff;--t:#1d2a30;--m:#64737a;--ok:#1b8a4b;--bad:#c0392b;--warn:#d68910;--bd:#dde4e8}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--t);font-size:15px;padding-bottom:72px}
+header{position:sticky;top:0;z-index:5;background:var(--p);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;flex:1;line-height:1.2}
+header small{display:block;font-weight:400;font-size:11.5px;opacity:.85}
+.ib{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:8px;padding:7px 10px;font-size:15px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;z-index:5}
+nav button{flex:1;border:0;background:none;padding:8px 2px 9px;font-size:11px;color:var(--m)}
+nav button b{display:block;font-size:20px;line-height:1.1}
+nav button.on{color:var(--p);font-weight:600}
+main{max-width:900px;margin:0 auto;padding:12px}
+.page{display:none}.page.on{display:block}
+.card{background:var(--c);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--p)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--c);border-radius:12px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kpi span{font-size:12px;color:var(--m)}.kpi b{display:block;font-size:26px;color:var(--p)}
+.kpi.red b{color:var(--bad)}
+label.f{display:block;font-size:12.5px;color:var(--m);margin:8px 0 3px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;font-size:15px;background:#fff;color:var(--t)}
+textarea{min-height:90px;font-family:monospace;font-size:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btn{background:var(--p);color:#fff;border:0;border-radius:9px;padding:11px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.btn.sec{background:#e6eff2;color:var(--p)}.btn.red{background:var(--bad)}.btn.sm{padding:7px 11px;font-size:13px}
+.btn.full{width:100%;margin-top:12px}
+.trow{border:1px solid var(--bd);border-radius:9px;padding:8px 10px;margin-bottom:6px}
+.trow label{display:flex;align-items:center;gap:8px;font-size:14.5px}
+.trow input[type=checkbox]{width:20px;height:20px;margin:0}
+.trow .rc{display:none;margin-top:7px}.trow.on{border-color:var(--p2);background:#f0f8fa}.trow.on .rc{display:block}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.pg{grid-column:1/-1;font-weight:600;color:var(--p);font-size:13px;margin-top:4px}
+.pp span{display:block;font-size:12px;color:var(--m);margin-bottom:2px}.pp i{font-style:normal;font-size:11px}.pp input,.pp select{padding:8px}
+.trow .stk{margin-left:auto;font-size:11.5px;color:var(--m)}.trow .stk.low{color:var(--bad);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{border:1px solid var(--bd);padding:6px 7px;text-align:left}
+th{background:#eaf2f4;font-weight:600}
+td.n,th.n{text-align:right}
+.tw{overflow-x:auto}
+.list .it{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd);cursor:pointer}
+.list .it:last-child{border:0}
+.it .nm{font-weight:600}.it .sub{font-size:12.5px;color:var(--m)}
+.pill{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:20px;background:#e6eff2;color:var(--p);margin:2px 3px 0 0}
+.pill.pos{background:#fdecea;color:var(--bad);font-weight:600}
+.pos{color:var(--bad);font-weight:600}
+.seg{display:flex;background:#e6eff2;border-radius:9px;padding:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:none;padding:8px;border-radius:7px;font-size:14px;color:var(--p)}
+.seg button.on{background:#fff;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.sitem{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.sitem .bal{font-size:22px;font-weight:700;min-width:58px;text-align:right}
+.bal.low{color:var(--bad)}.bal.ok{color:var(--ok)}
+.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:20;align-items:flex-end;justify-content:center}
+#modal.on{display:flex}
+#mbox{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+#mbox h3{margin:0 0 8px;color:var(--p)}
+#toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;display:none;z-index:30;max-width:90%;text-align:center}
+.sync{font-size:11px;padding:3px 8px;border-radius:10px;background:rgba(255,255,255,.18);white-space:nowrap}
+.muted{color:var(--m);font-size:13px}
+.slip{font-size:14px}.slip table{margin-top:8px}
+.ph{text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px}
+.ph b{font-size:17px}
+#printArea{display:none}
+.rcp{font-family:'Courier New',monospace;font-size:11.5px;line-height:1.35;color:#000}
+.rcp .c{text-align:center}.rcp hr{border:0;border-top:1px dashed #000;margin:4px 0}
+.rcp table{width:100%;border-collapse:collapse;font-size:11px}.rcp td{border:0;padding:1px 0;vertical-align:top}
+.rcp td.r{text-align:right;white-space:nowrap}.rcp b{font-weight:700}
+@media print{
+ body{background:#fff;padding:0;font-size:12px}
+ body.pa>*:not(#printArea){display:none!important}
+ body.pa #printArea{display:block;padding:8px}
+ body.rc #printArea{padding:0;margin:0}
+ th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .noprint{display:none!important}
+ table{font-size:11.5px;page-break-inside:auto}tr{page-break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1 id="hTitle">Lab Register<small id="hSub">PHC Koyyuru</small></h1>
+ <button class="ib" id="instBtn" style="display:none;font-size:12px" onclick="installApp()">⬇ Install</button>
+ <span class="sync" id="sync">Local</span>
+ <button class="ib" onclick="openSettings()" aria-label="Settings">⚙</button>
+</header>
+
+<main>
+ <!-- HOME -->
+ <section class="page on" id="p-home"></section>
+
+ <!-- NEW TEST -->
+ <section class="page" id="p-new">
+  <div class="card">
+   <h3 id="formTitle">New Patient Test Entry</h3>
+   <div class="row">
+    <div><label class="f">Date</label><input type="date" id="fDate"></div>
+    <div><label class="f">Lab No.</label><input id="fLab" readonly style="background:#f3f6f7"></div>
+   </div>
+   <label class="f">Patient Name *</label><input id="fName" autocomplete="off">
+   <div class="row3">
+    <div><label class="f">Age (yrs)</label><input type="number" id="fAge" inputmode="numeric"></div>
+    <div><label class="f">Sex</label><select id="fSex"><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option></select></div>
+    <div><label class="f">Mobile</label><input id="fMob" inputmode="tel" maxlength="10"></div>
+   </div>
+   <div class="row">
+    <div><label class="f">Village / Sub-centre</label><input id="fVill" list="villList" autocomplete="off"><datalist id="villList"></datalist></div>
+    <div><label class="f">Referred by</label><select id="fRef"><option>OP</option><option>IP</option><option>ANM</option><option>ASHA</option><option>Health Camp</option><option>Fever Survey</option><option>Other</option></select></div>
+   </div>
+   <label class="f">Remarks (fever days, symptoms…)</label><input id="fNote">
+  </div>
+  <div class="card">
+   <h3>Tests done &amp; results</h3>
+   <input id="tFilter" placeholder="Search test…" oninput="filterTests()" style="margin-bottom:8px">
+   <div id="testRows"></div>
+   <button class="btn full" onclick="saveVisit()">💾 Save &amp; Show Report</button>
+   <button class="btn sec full" onclick="resetForm()">Clear form</button>
+  </div>
+ </section>
+
+ <!-- PATIENTS -->
+ <section class="page" id="p-pat">
+  <div class="card">
+   <h3>Patient-wise Reports</h3>
+   <div class="row">
+    <input id="pq" placeholder="Name / Lab No / Mobile / Village" oninput="renderPatients()">
+    <input type="date" id="pd" onchange="renderPatients()">
+   </div>
+   <div class="flex" style="margin-top:8px"><label class="muted"><input type="checkbox" id="pposOnly" onchange="renderPatients()" style="width:auto"> Positives only</label>
+   <button class="btn sec sm" onclick="pq.value='';pd.value='';pposOnly.checked=false;renderPatients()">Clear</button></div>
+  </div>
+  <div class="card list" id="patList"></div>
+ </section>
+
+ <!-- STOCK -->
+ <section class="page" id="p-stock">
+  <div class="card">
+   <div class="flex" style="justify-content:space-between"><h3 style="margin:0">Lab Kit Stock</h3>
+   <button class="btn sm" onclick="openRecv()">+ Receive Stock</button></div>
+   <p class="muted" style="margin:6px 0 0"><b>+</b> receive into lab (from PHC store / others) · <b>−</b> expired / damaged / issued · <b>🏬</b> PHC store stock &amp; balance · <b>📜</b> ledger. Lab kits are deducted automatically for every test.</p>
+   <div id="stockList"></div>
+  </div>
+ </section>
+
+ <!-- REPORTS -->
+ <section class="page" id="p-rep">
+  <div class="card noprint">
+   <div class="seg" id="rSeg">
+    <button data-m="day" class="on">Day</button><button data-m="week">Week</button><button data-m="month">Month</button><button data-m="custom">Custom</button>
+   </div>
+   <div id="rInputs"></div>
+   <div class="flex" style="margin-top:10px">
+    <button class="btn sm" onclick="printReport()">🖨 Print / PDF</button>
+    <button class="btn sec sm" onclick="csvSummary()">⬇ Summary CSV</button>
+    <button class="btn sec sm" onclick="csvLineList()">⬇ Line list CSV</button>
+    <button class="btn sec sm" onclick="csvVillage()">⬇ Village-wise CSV</button>
+   </div>
+  </div>
+  <div id="repOut"></div>
+ </section>
+</main>
+
+<nav>
+ <button data-p="home" class="on"><b>🏠</b>Home</button>
+ <button data-p="new"><b>➕</b>New Test</button>
+ <button data-p="pat"><b>👤</b>Patients</button>
+ <button data-p="stock"><b>📦</b>Stock</button>
+ <button data-p="rep"><b>📊</b>Reports</button>
+</nav>
+
+<div id="modal" onclick="if(event.target===this)closeModal()"><div id="mbox"></div></div>
+<div id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+/* ================== CONFIG / HELPERS ================== */
+const QP=new URLSearchParams(location.search),DIST=QP.has('dist');
+const clean=c=>(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const FIXED_PHC='KYR',FIXED_NAME='PHC Koyyuru'; // this file always opens this PHC
+let PHC=FIXED_PHC||clean(QP.get('phc'))||localStorage.getItem('lab_cur_phc')||'PRN';
+if(!FIXED_PHC&&clean(QP.get('phc')))localStorage.setItem('lab_cur_phc',PHC);
+if(QP.get('n'))localStorage.setItem('lab_name_'+PHC,QP.get('n'));
+const PHCN=FIXED_NAME||(PHC==='PRN'?'PHC Parnasala':(localStorage.getItem('lab_name_'+PHC)||PHC));
+const rootOf=c=>c==='PRN'?'lab_parnasala':'lab_'+c.toLowerCase();
+const LS=PHC==='PRN'?'labParnasala_v1':'lab_'+PHC+'_v1', LSFB='labParnasala_fb', ROOT=rootOf(PHC);
+const DEF_FB={apiKey:"AIzaSyCVw-epUiAxHZa2cFqilveg7gXElyLi-x4",authDomain:"lab-parnasala.firebaseapp.com",databaseURL:"https://lab-parnasala-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"lab-parnasala",storageBucket:"lab-parnasala.firebasestorage.app",messagingSenderId:"198091765342",appId:"1:198091765342:web:cd9933de86daf193bf26cf"};
+const getFB=()=>{const v=localStorage.getItem(LSFB);if(v==='off')return null;try{return v?JSON.parse(v):DEF_FB}catch(e){return DEF_FB}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const TODAY=()=>iso(new Date());
+const fmt=s=>s?s.split('-').reverse().join('-'):'';
+const addDays=(s,n)=>{const d=new Date(s+'T00:00');d.setDate(d.getDate()+n);return iso(d)};
+const daysTo=s=>Math.round((new Date(s+'T00:00')-new Date(TODAY()+'T00:00'))/864e5);
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
+function showModal(h){$('#mbox').innerHTML=h;$('#modal').classList.add('on')}
+function closeModal(){$('#modal').classList.remove('on')}
+
+const OPTS={
+ pn:['Negative','Positive'],
+ mal:['Negative','Pf','Pv','Mixed (Pf+Pv)'],
+ dng:['Negative','IgM +ve','IgG +ve','IgM & IgG +ve'],
+ bg:['A+','A-','B+','B-','AB+','AB-','O+','O-']
+};
+const PANELS={
+ cbp:[
+  {k:'hb',name:'Haemoglobin',unit:'g/dL',lo:12,hi:17},
+  {k:'tlc',name:'Total WBC Count',unit:'cells/cumm',lo:4000,hi:11000},
+  {k:'rbc',name:'Total RBC Count',unit:'million/cumm',lo:4.0,hi:6.0},
+  {k:'plt',name:'Platelet Count',unit:'lakhs/cumm',lo:1.5,hi:4.5},
+  {k:'pcv',name:'PCV / Haematocrit',unit:'%',lo:36,hi:50},
+  {k:'neu',name:'Neutrophils',unit:'%',lo:40,hi:75,g:'Differential Count'},
+  {k:'lym',name:'Lymphocytes',unit:'%',lo:20,hi:40,g:'Differential Count'},
+  {k:'eos',name:'Eosinophils',unit:'%',lo:1,hi:6,g:'Differential Count'},
+  {k:'mon',name:'Monocytes',unit:'%',lo:2,hi:10,g:'Differential Count'},
+  {k:'bas',name:'Basophils',unit:'%',lo:0,hi:1,g:'Differential Count'},
+  {k:'mcv',name:'MCV',unit:'fL',lo:80,hi:100,g:'RBC Indices'},
+  {k:'mch',name:'MCH',unit:'pg',lo:27,hi:32,g:'RBC Indices'},
+  {k:'mchc',name:'MCHC',unit:'g/dL',lo:32,hi:36,g:'RBC Indices'},
+  {k:'rdw',name:'RDW-CV',unit:'%',lo:11.5,hi:14.5,g:'RBC Indices'}
+ ],
+ urine:[
+  {k:'sug',name:'Urine Sugar',opts:['Nil','+','++','+++','++++']},
+  {k:'alb',name:'Urine Albumin',opts:['Nil','+','++','+++','++++']}
+ ]
+};
+const TYPES={pn:'Positive / Negative',mal:'Malaria (Neg/Pf/Pv/Mixed)',dng:'Dengue IgM/IgG',val:'Numeric value (Hb, Sugar)',bg:'Blood group'};
+
+const DEF_ITEMS=[
+ ['mrdt','Malaria Bivalent RDT Kit','tests',50],['slide','Glass Slides (Malaria smear)','pcs',100],
+ ['dns1','Dengue NS1 Ag RDT Kit','tests',20],['digm','Dengue IgM/IgG RDT Kit','tests',20],
+ ['chik','Chikungunya IgM RDT Kit','tests',10],['scrub','Scrub Typhus IgM RDT Kit','tests',10],
+ ['typh','Typhoid RDT Kit','tests',20],['hiv','HIV 1&2 RDT Kit','tests',20],
+ ['hbs','HBsAg RDT Kit','tests',20],['hcv','HCV RDT Kit','tests',20],
+ ['syp','Syphilis RDT Kit','tests',20],['upt','Urine Pregnancy Test Card','cards',30],
+ ['hbstrip','Haemoglobin Strips','strips',50],['glu','Glucometer Strips','strips',100],
+ ['sput','Sputum Containers','pcs',20],['udip','Urine Dipsticks (Alb/Sugar)','strips',50],
+ ['edta','EDTA Vials (CBP)','pcs',50],['lancet','Lancets','pcs',200],['bgsera','Blood Grouping Antisera','sets',2]
+];
+const DEF_TESTS=[
+ ['mrdt','Malaria RDT (Bivalent)','Malaria','mrdt','mal'],
+ ['mpbs','Malaria Smear (PBS)','Malaria','slide','mal'],
+ ['dns1','Dengue NS1 Antigen','Dengue','dns1','pn'],
+ ['digm','Dengue IgM / IgG','Dengue','digm','dng'],
+ ['chik','Chikungunya IgM','Chikungunya','chik','pn'],
+ ['scrub','Scrub Typhus IgM','Scrub Typhus','scrub','pn'],
+ ['typh','Typhoid','Typhoid','typh','pn'],
+ ['hiv','HIV 1 & 2','HIV','hiv','pn'],
+ ['hbs','HBsAg','Hepatitis B','hbs','pn'],
+ ['hcv','HCV','Hepatitis C','hcv','pn'],
+ ['syp','Syphilis (RPR/VDRL)','Syphilis','syp','pn'],
+ ['upt','Urine Pregnancy Test','Pregnancy','upt','pn'],
+ ['hb','Haemoglobin','Anaemia','hbstrip','val',11,'','g/dL'],
+ ['rbs','Blood Sugar (RBS)','Diabetes','glu','val',70,200,'mg/dL'],
+ ['afb','Sputum AFB (TB)','Tuberculosis','sput','pn'],
+ ['cbp','CBP (Complete Blood Picture)','CBP Abnormal','edta','panel'],
+ ['urine','Urine Sugar & Albumin','Urine Abnormality','udip','panel'],
+ ['bg','Blood Grouping & Rh','Blood Group','','bg']
+];
+
+/* ================== DATA ================== */
+let D, db=null, cloudReady=false;
+function seed(){
+ const d={cfg:{phc:PHCN,lt:'',mo:'',prefix:PHC,dist:'Bhadradri Kothagudem'},items:{},tests:{},txns:{},visits:{}};
+ DEF_ITEMS.forEach((a,i)=>d.items[a[0]]={id:a[0],name:a[1],unit:a[2],min:a[3],o:i});
+ DEF_TESTS.forEach((a,i)=>d.tests[a[0]]=defTest(a,i));
+ return d;
+}
+function defTest(a,i){const t={id:a[0],name:a[1],disease:a[2],item:a[3],type:a[4],lo:a[5]??'',hi:a[6]??'',unit:a[7]||'',o:i};if(a[4]==='panel')t.params=PANELS[a[0]];return t}
+function migrate(){
+ const ch=[];
+ DEF_ITEMS.forEach((a,i)=>{if(!D.items[a[0]]){D.items[a[0]]={id:a[0],name:a[1],unit:a[2],min:a[3],o:i};ch.push(['items',a[0]])}});
+ DEF_TESTS.forEach((a,i)=>{const t=D.tests[a[0]];if(!t||(a[4]==='panel'&&(t.type!=='panel'||!t.params||t.params.length!==PANELS[a[0]].length))){D.tests[a[0]]=defTest(a,i);ch.push(['tests',a[0]])}});
+ if(ch.length){persist();if(db)ch.forEach(([c,id])=>db.ref(`${ROOT}/${c}/${id}`).set(D[c][id]))}
+}
+function norm(d){d=d||{};['items','tests','txns','visits'].forEach(k=>d[k]=d[k]||{});d.cfg=Object.assign({phc:PHCN,lt:'',mo:'',prefix:PHC,dist:''},d.cfg||{});return d}
+try{D=JSON.parse(localStorage.getItem(LS))}catch(e){}
+D=D?norm(D):seed();
+const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){}};
+persist();
+migrate();
+
+function put(coll,id,obj){D[coll][id]=obj;persist();if(db)db.ref(`${ROOT}/${coll}/${id}`).set(obj).catch(e=>toast('Cloud save failed: '+e.message))}
+function del(coll,id){delete D[coll][id];persist();if(db)db.ref(`${ROOT}/${coll}/${id}`).remove()}
+function putCfg(){persist();if(db)db.ref(`${ROOT}/cfg`).set(D.cfg)}
+
+const items=()=>Object.values(D.items).sort((a,b)=>(a.o??99)-(b.o??99)||a.name.localeCompare(b.name));
+const tests=()=>Object.values(D.tests).sort((a,b)=>(a.o??99)-(b.o??99)||a.name.localeCompare(b.name));
+const visits=()=>Object.values(D.visits).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+
+function pflag(p,v){if(v===''||v==null)return '';if(p.opts)return v!==p.opts[0]?'A':'';const n=+v;if(p.lo!==''&&p.lo!=null&&n<+p.lo)return 'L';if(p.hi!==''&&p.hi!=null&&n>+p.hi)return 'H';return ''}
+const FL={L:' ↓',H:' ↑',A:''};
+function resText(x,full){
+ if(x.type!=='panel'||typeof x.res!=='object')return String(x.res??'');
+ const ps=(x.params||[]).filter(p=>x.res[p.k]!==''&&x.res[p.k]!=null);
+ const show=full?ps:ps.filter(p=>pflag(p,x.res[p.k]));
+ if(!show.length)return full?'':'Normal';
+ return show.map(p=>`${p.name} ${x.res[p.k]}${p.unit&&!p.opts?' '+p.unit:''}${FL[pflag(p,x.res[p.k])]||''}`).join('; ');
+}
+function isPos(t,v){
+ if(v===''||v==null)return false;
+ if(t.type==='panel')return (t.params||[]).some(p=>pflag(p,v[p.k]));
+ if(t.type==='pn')return v==='Positive';
+ if(t.type==='mal'||t.type==='dng')return v!=='Negative';
+ if(t.type==='val'){const n=+v;return (t.lo!==''&&n<+t.lo)||(t.hi!==''&&n>+t.hi)}
+ return false;
+}
+
+/* ================== STOCK MATH ================== */
+const STORE_T=['SIN','SADJ'];
+function mov(item,from,to){
+ const r={in:0,inS:0,used:0,out:0};
+ for(const t of Object.values(D.txns)){
+  if(t.item!==item||STORE_T.includes(t.type))continue; if((from&&t.date<from)||(to&&t.date>to))continue;
+  if(t.type==='IN'||t.type==='ADJ'){r.in+=+t.qty;if(t.fromStore)r.inS+=+t.qty} else r.out+=+t.qty;
+ }
+ for(const v of Object.values(D.visits)){
+  if((from&&v.date<from)||(to&&v.date>to))continue;
+  for(const x of v.tests||[]) if(x.item===item) r.used++;
+ }
+ return r;
+}
+const bal=(item,to)=>{const m=mov(item,'',to||'');return m.in-m.used-m.out};
+const storeName=()=>D.cfg.phc+' Store';
+function storeBal(item,to){let b=0;for(const t of Object.values(D.txns)){if(t.item!==item||(to&&t.date>to))continue;
+ if(t.type==='SIN'||t.type==='SADJ')b+=+t.qty; else if(t.type==='IN'&&t.fromStore)b-=+t.qty;}return b}
+function avgUse(item){return mov(item,addDays(TODAY(),-29),TODAY()).used/30}
+function stockStatus(i){
+ const lb=bal(i.id),sb=storeBal(i.id),a=avgUse(i.id),dl=a>0?Math.floor(lb/a):null,dt=a>0?Math.floor((lb+sb)/a):null;
+ let lvl='',msg='';
+ const act=Object.values(D.txns).some(t=>t.item===i.id)||Object.values(D.visits).some(v=>(v.tests||[]).some(x=>x.item===i.id));
+ if(!act)return {lb,sb,dl,dt,lvl,msg};
+ if(lb<=+i.min||(dl!==null&&dl<7)){
+  if(sb>0){lvl='collect';msg=`Lab ${lb} left${dl!==null?' (~'+dl+' days)':''}. ${storeName()} has ${sb} – collect now.`}
+  else{lvl='indent';msg=`Lab ${lb} left and ${storeName()} has NIL – raise indent to BDS / DMO.`}
+ }else if(sb<=+i.min&&dt!==null&&dt<30){lvl='store';msg=`Store low: lab+store ${lb+sb} (~${dt} days). Raise indent early.`}
+ return {lb,sb,dl,dt,lvl,msg};
+}
+function batches(item){
+ const ins=Object.values(D.txns).filter(t=>t.item===item&&t.type==='IN').sort((a,b)=>(a.exp||'9999').localeCompare(b.exp||'9999'));
+ const m=mov(item,'','');let out=m.used+m.out;
+ return ins.map(b=>{const q=+b.qty,d=Math.min(q,out);out-=d;return Object.assign({},b,{left:q-d})}).filter(b=>b.left>0);
+}
+function nearExp(item){const b=batches(item).find(x=>x.exp);return b?b.exp:''}
+function expTag(e){if(!e)return '';const d=daysTo(e);if(d<0)return `<span class="bad">Expired ${fmt(e)}</span>`;if(d<=60)return `<span class="warn">Exp ${fmt(e)} (${d}d)</span>`;return `<span class="muted">Exp ${fmt(e)}</span>`}
+
+/* ================== NAV ================== */
+let page='home';
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+function go(p){
+ page=p;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+ document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
+ window.scrollTo(0,0);render();
+}
+function render(){
+ $('#hSub').textContent=D.cfg.phc+(D.cfg.dist?' · '+D.cfg.dist:'');
+ document.title='Lab Register – '+D.cfg.phc;
+ if(page==='home')renderHome();
+ if(page==='new'&&!$('#testRows').innerHTML)resetForm();
+ if(page==='pat')renderPatients();
+ if(page==='stock')renderStock();
+ if(page==='rep')renderReport();
+}
+
+/* ================== HOME ================== */
+function renderHome(){
+ const t=TODAY(),ms=t.slice(0,8)+'01';
+ const tv=visits().filter(v=>v.date===t),mv=visits().filter(v=>v.date>=ms&&v.date<=t);
+ const cnt=(vs,f)=>vs.reduce((a,v)=>a+(v.tests||[]).filter(f).length,0);
+ const dis=n=>cnt(mv,x=>x.dis===n&&x.pos);
+ const al=items().map(i=>({i,s:stockStatus(i)})).filter(o=>o.s.lvl);
+ const exp=items().map(i=>({i,e:nearExp(i.id)})).filter(o=>o.e&&daysTo(o.e)<=60);
+ $('#p-home').innerHTML=`
+ <div class="grid" style="margin-bottom:12px">
+  <div class="kpi"><span>Patients today</span><b>${tv.length}</b></div>
+  <div class="kpi"><span>Tests today</span><b>${cnt(tv,()=>1)}</b></div>
+  <div class="kpi red"><span>Positive today</span><b>${cnt(tv,x=>x.pos)}</b></div>
+  <div class="kpi"><span>Tests this month</span><b>${cnt(mv,()=>1)}</b></div>
+  <div class="kpi red"><span>Malaria +ve (month)</span><b>${dis('Malaria')}</b></div>
+  <div class="kpi red"><span>Dengue +ve (month)</span><b>${dis('Dengue')}</b></div>
+ </div>
+ <button class="btn full" style="margin:0 0 12px" onclick="go('new')">➕ New Patient Test</button>
+ ${al.length?`<div class="card"><h3>🔔 Early stock alerts (${al.length})</h3>${al.map(o=>`<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${esc(o.i.name)}</b><br><span class="${o.s.lvl==='indent'?'bad':'warn'}">${o.s.lvl==='indent'?'🔴':o.s.lvl==='collect'?'🟠':'🟡'} ${esc(o.s.msg)}</span></div>`).join('')}</div>`:''}
+ ${exp.length?`<div class="card"><h3>⏳ Expiring / expired kits</h3>${exp.map(o=>`<div class="flex" style="justify-content:space-between;padding:4px 0"><span>${esc(o.i.name)}</span>${expTag(o.e)}</div>`).join('')}</div>`:''}
+ <div class="card list"><h3>Recent entries</h3>${visits().slice(0,6).map(visitItem).join('')||'<p class="muted">No entries yet.</p>'}</div>`;
+}
+function visitItem(v){
+ return `<div class="it" onclick="openSlip('${v.id}')"><div style="flex:1"><div class="nm">${esc(v.name)} <span class="muted">${esc(v.age||'')}${v.age?'y':''} ${esc(v.sex)}</span></div>
+ <div class="sub">${esc(v.labno)} · ${fmt(v.date)} · ${esc(v.vill||'')}</div>
+ <div>${(v.tests||[]).map(x=>`<span class="pill ${x.pos?'pos':''}">${esc(x.name)}: ${esc(resText(x))}</span>`).join('')}</div></div></div>`;
+}
+
+/* ================== NEW TEST FORM ================== */
+let editing=null;
+function nextLab(date){
+ const pre=(D.cfg.prefix||'LAB')+'-'+date.slice(2,4)+date.slice(5,7)+'-';let mx=0;
+ Object.values(D.visits).forEach(v=>{if(v.labno&&v.labno.startsWith(pre)){const n=parseInt(v.labno.slice(pre.length));if(n>mx)mx=n}});
+ return pre+String(mx+1).padStart(3,'0');
+}
+function resCtl(t,v){
+ if(t.type==='panel'){v=v&&typeof v==='object'?v:{};let g0='';
+  return `<div class="pgrid">${(t.params||[]).map(p=>{const gh=p.g&&p.g!==g0?`<div class="pg">${esc(p.g)}</div>`:'';g0=p.g||g0;
+   return gh+`<label class="pp"><span>${esc(p.name)}${p.unit?' <i>('+esc(p.unit)+')</i>':''}</span>${p.opts?`<select data-k="${p.k}">${['',...p.opts].map(o=>`<option ${o===v[p.k]?'selected':''} value="${esc(o)}">${o||'–'}</option>`).join('')}</select>`:`<input data-k="${p.k}" type="number" step="any" inputmode="decimal" value="${esc(v[p.k]??'')}" placeholder="${p.lo}–${p.hi}">`}</label>`}).join('')}</div>`;}
+ if(t.type==='val')return `<input type="number" step="any" inputmode="decimal" placeholder="Value ${esc(t.unit)}" value="${esc(v??'')}">`;
+ return `<select>${['',...OPTS[t.type]].map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${x||'– select result –'}</option>`).join('')}</select>`;
+}
+function buildRows(sel){
+ sel=sel||{};
+ $('#testRows').innerHTML=tests().map(t=>{
+  const on=sel[t.id]!=null, b=t.item?bal(t.item):null;
+  return `<div class="trow ${on?'on':''}" data-id="${t.id}" data-n="${esc(t.name.toLowerCase())}">
+   <label><input type="checkbox" ${on?'checked':''} onchange="this.closest('.trow').classList.toggle('on',this.checked)"> ${esc(t.name)}
+   ${b!==null?`<span class="stk ${b<=0?'low':''}">stock ${b}</span>`:''}</label>
+   <div class="rc">${resCtl(t,sel[t.id])}</div></div>`;
+ }).join('');
+}
+function filterTests(){const q=$('#tFilter').value.toLowerCase();document.querySelectorAll('.trow').forEach(r=>r.style.display=(!q||r.dataset.n.includes(q)||r.classList.contains('on'))?'':'none')}
+function fillVillages(){const s=new Set(Object.values(D.visits).map(v=>v.vill).filter(Boolean));$('#villList').innerHTML=[...s].sort().map(x=>`<option value="${esc(x)}">`).join('')}
+function resetForm(){
+ editing=null;$('#formTitle').textContent='New Patient Test Entry';
+ $('#fDate').value=TODAY();['fName','fAge','fMob','fVill','fNote','tFilter'].forEach(i=>$('#'+i).value='');
+ $('#fSex').value='M';$('#fRef').value='OP';$('#fLab').value=nextLab(TODAY());
+ buildRows();fillVillages();
+}
+$('#fDate').addEventListener('change',()=>{if(!editing)$('#fLab').value=nextLab($('#fDate').value||TODAY())});
+function editVisit(id){
+ const v=D.visits[id];if(!v)return;closeModal();go('new');
+ editing=id;$('#formTitle').textContent='Edit Entry – '+v.labno;
+ $('#fDate').value=v.date;$('#fLab').value=v.labno;$('#fName').value=v.name;$('#fAge').value=v.age||'';$('#fSex').value=v.sex||'M';
+ $('#fMob').value=v.mob||'';$('#fVill').value=v.vill||'';$('#fRef').value=v.ref||'OP';$('#fNote').value=v.note||'';
+ const sel={};(v.tests||[]).forEach(x=>sel[x.t]=x.res);buildRows(sel);fillVillages();
+}
+function saveVisit(){
+ const name=$('#fName').value.trim(),date=$('#fDate').value;
+ if(!name)return toast('Enter patient name');if(!date)return toast('Enter date');
+ const rows=[...document.querySelectorAll('.trow.on')];if(!rows.length)return toast('Select at least one test');
+ const out=[];
+ for(const r of rows){
+  const t=D.tests[r.dataset.id];let val;
+  if(t.type==='panel'){val={};r.querySelectorAll('[data-k]').forEach(e=>{if(e.value.trim()!=='')val[e.dataset.k]=e.value.trim()});if(!Object.keys(val).length)return toast('Enter at least one value for '+t.name)}
+  else{val=r.querySelector('.rc input,.rc select').value.trim();if(val==='')return toast('Enter result for '+t.name)}
+  const o={t:t.id,name:t.name,dis:t.disease,item:t.item||'',type:t.type,res:val,unit:t.unit||'',lo:t.lo??'',hi:t.hi??'',pos:isPos(t,val)};
+  if(t.type==='panel')o.params=t.params;
+  out.push(o);
+ }
+ const old=editing?D.visits[editing]:null;
+ const id=editing||uid();
+ const labno=old&&old.date.slice(0,7)===date.slice(0,7)?old.labno:nextLab(date);
+ const v={id,labno,date,name,age:$('#fAge').value,sex:$('#fSex').value,mob:$('#fMob').value.trim(),vill:$('#fVill').value.trim(),ref:$('#fRef').value,note:$('#fNote').value.trim(),tests:out,ts:old?old.ts:Date.now()};
+ put('visits',id,v);
+ const neg=[...new Set(out.map(x=>x.item).filter(Boolean))].filter(i=>bal(i)<0).map(i=>D.items[i]?.name);
+ toast(neg.length?'Saved. ⚠ Stock below zero: '+neg.join(', '):'Saved '+labno);
+ resetForm();openSlip(id);
+}
+
+/* ================== PATIENT SLIP ================== */
+function refRange(x){if(x.type!=='val')return '';const a=[];if(x.lo!=='')a.push('≥ '+x.lo);if(x.hi!=='')a.push('≤ '+x.hi);return a.join(', ')}
+function slipHTML(v){
+ return `<div class="slip"><div class="ph"><b>${esc(D.cfg.phc)}</b><br>${esc(D.cfg.dist||'')}<br><b>LABORATORY REPORT</b></div>
+ <table><tr><td><b>Lab No:</b> ${esc(v.labno)}</td><td><b>Date:</b> ${fmt(v.date)}</td></tr>
+ <tr><td><b>Name:</b> ${esc(v.name)}</td><td><b>Age/Sex:</b> ${esc(v.age||'-')} / ${esc(v.sex)}</td></tr>
+ <tr><td><b>Village:</b> ${esc(v.vill||'-')}</td><td><b>Referred by:</b> ${esc(v.ref||'-')}</td></tr>
+ ${v.mob||v.note?`<tr><td><b>Mobile:</b> ${esc(v.mob||'-')}</td><td><b>Remarks:</b> ${esc(v.note||'-')}</td></tr>`:''}</table>
+ <table><tr><th>#</th><th>Test</th><th>Result</th><th>Unit</th><th>Ref. range</th></tr>
+ ${(v.tests||[]).map((x,i)=>x.type==='panel'?`<tr><td>${i+1}</td><td colspan="4"><b>${esc(x.name)}</b></td></tr>`+(x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').map(p=>{const f=pflag(p,x.res[p.k]);return `<tr><td></td><td style="padding-left:16px">${esc(p.name)}</td><td class="${f?'pos':''}">${esc(x.res[p.k])}${f==='L'?' (L)':f==='H'?' (H)':''}</td><td>${esc(p.unit||'')}</td><td>${p.opts?esc(p.opts[0]):esc(p.lo+' – '+p.hi)}</td></tr>`}).join(''):`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td class="${x.pos?'pos':''}">${esc(x.res)}${x.pos&&x.type==='val'?' *':''}</td><td>${esc(x.unit)}</td><td>${refRange(x)}</td></tr>`).join('')}</table>
+ <div style="display:flex;justify-content:space-between;margin-top:40px"><div>Lab Technician<br><b>${esc(D.cfg.lt||'')}</b></div><div style="text-align:right">Medical Officer<br><b>${esc(D.cfg.mo||'')}</b></div></div></div>`;
+}
+function openSlip(id){
+ const v=D.visits[id];if(!v)return;
+ showModal(slipHTML(v)+`<div class="flex noprint" style="margin-top:14px">
+ <button class="btn sm" onclick="printHTML(slipHTML(D.visits['${id}']))">🖨 Print</button>
+ <button class="btn sm" onclick="printReceipt('${id}')">🧾 Receipt</button>
+ <button class="btn sm" style="background:#25d366" onclick="waReport('${id}')">📲 WhatsApp report</button>
+ <button class="btn sec sm" onclick="waOpenChat('${id}')" title="Open patient's chat first if their number is not saved in your phone">💬 Open chat${v.mob?'':' (add no.)'}</button>
+ <button class="btn sec sm" onclick="waTextReport('${id}')">📝 Text</button>
+ <button class="btn sec sm" onclick="editVisit('${id}')">✏ Edit</button>
+ <button class="btn red sm" onclick="delVisit('${id}')">🗑 Delete</button>
+ <button class="btn sec sm" onclick="closeModal()">Close</button></div>`);
+}
+function receiptHTML(v){
+ const row=(a,b,f)=>`<tr><td>${esc(a)}</td><td class="r">${f?'<b>':''}${esc(b)}${f?'</b>':''}</td></tr>`;
+ let t='';
+ (v.tests||[]).forEach(x=>{
+  if(x.type==='panel'&&typeof x.res==='object'){t+=`<tr><td colspan="2"><b>${esc(x.name)}</b></td></tr>`;
+   (x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);
+    t+=row(' '+p.name+(p.opts?'':` (${p.lo}-${p.hi})`),x.res[p.k]+(p.unit&&!p.opts?' '+p.unit:'')+(f==='L'?' L':f==='H'?' H':''),f)})}
+  else t+=row(x.name,x.res+(x.unit?' '+x.unit:'')+(x.pos&&x.type==='val'?' *':''),x.pos);
+ });
+ return `<div class="rcp"><div class="c"><b>${esc(D.cfg.phc)}</b>${D.cfg.dist?'<br>'+esc(D.cfg.dist):''}<br><b>LAB REPORT</b></div><hr>
+ <table>${row('Lab No',v.labno)}${row('Date',fmt(v.date))}${row('Name',v.name)}${row('Age/Sex',(v.age||'-')+'/'+v.sex)}${v.vill?row('Village',v.vill):''}${v.ref?row('Ref by',v.ref):''}</table><hr>
+ <table>${t}</table><hr>
+ <div>Lab Tech: ${esc(D.cfg.lt||'')}</div><div style="margin-top:22px">Signature</div><div class="c" style="margin-top:6px">Show to Medical Officer</div><div>&nbsp;</div></div>`;
+}
+function printReceipt(id){
+ const v=D.visits[id];if(!v)return;const w=D.cfg.paper==='80'?80:58;
+ let st=document.getElementById('pgst');if(!st){st=document.createElement('style');st.id='pgst';document.head.appendChild(st)}
+ st.textContent=`@media print{@page{size:${w}mm auto;margin:1.5mm}body.rc #printArea{width:${w-4}mm}}`;
+ $('#printArea').innerHTML=receiptHTML(v);document.body.classList.add('pa','rc');setTimeout(()=>window.print(),80);
+}
+function reportText(v){
+ const L=[`*${D.cfg.phc}${D.cfg.dist?', '+D.cfg.dist:''}*`,`*LABORATORY REPORT*`,``,
+  `Lab No: ${v.labno}`,`Date: ${fmt(v.date)}`,`Name: ${v.name}`,`Age/Sex: ${v.age||'-'} / ${v.sex}`,`Village: ${v.vill||'-'}`,``,`*Results:*`];
+ (v.tests||[]).forEach(x=>{
+  if(x.type==='panel'&&typeof x.res==='object'){L.push(`• *${x.name}*`);(x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);
+   L.push(`   ${p.name}: ${x.res[p.k]}${p.unit?' '+p.unit:''}${f==='L'?' (Low)':f==='H'?' (High)':''}${p.opts?'':` [${p.lo}–${p.hi}]`}`)})}
+  else{const rr=x.type==='val'?refRange(x):'';L.push(`• ${x.name}: ${x.res}${x.unit?' '+x.unit:''}${x.pos&&x.type==='val'?' (Abnormal)':''}${rr?' ['+rr+']':''}`)}
+ });
+ L.push(``,`Lab Technician: ${D.cfg.lt||''}`,`Please show this report to the Medical Officer.`);
+ return L.join('\n');
+}
+function patNo(id){
+ const v=D.visits[id];let m=(v.mob||'').replace(/\D/g,'');
+ if(!m){m=(prompt('Patient mobile number (10 digits):','')||'').replace(/\D/g,'');if(!m)return null;
+  put('visits',id,Object.assign({},v,{mob:m.slice(-10)}))}
+ if(m.length===10)m='91'+m;
+ if(m.length!==12){toast('Mobile number should be 10 digits');return null}
+ return m;
+}
+function waTextReport(id){const m=patNo(id);if(m)window.open('https://wa.me/'+m+'?text='+encodeURIComponent(reportText(D.visits[id])),'_blank')}
+/* ---- report as image (looks like the printed report) ---- */
+function reportCanvas(v){
+ const W=900,P=40,RH=36,rows=[];
+ (v.tests||[]).forEach((x,i)=>{
+  if(x.type==='panel'&&typeof x.res==='object'){rows.push({n:(i+1)+'',t:x.name,head:1});
+   (x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);rows.push({t:'   '+p.name,r:x.res[p.k]+(f==='L'?' (L)':f==='H'?' (H)':''),u:p.unit||'',ref:p.opts?p.opts[0]:p.lo+' – '+p.hi,bad:!!f})})}
+  else rows.push({n:(i+1)+'',t:x.name,r:String(x.res)+(x.pos&&x.type==='val'?' *':''),u:x.unit||'',ref:x.type==='val'?refRange(x):'',bad:x.pos});
+ });
+ const H=420+rows.length*RH+125+(v.mob||v.note?0:-32);
+ const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const g=c.getContext('2d');g.scale(2,2);
+ g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';g.textBaseline='middle';
+ const T=(t,x,y,f,al,col)=>{g.font=f;g.fillStyle=col||'#000';g.textAlign=al||'left';g.fillText(t,x,y)};
+ const fit=(t,w,f)=>{g.font=f;if(g.measureText(t).width<=w)return t;while(t.length&&g.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'};
+ const L=(y,w)=>{g.fillStyle='#000';g.fillRect(P,y,W-2*P,w||1)};
+ let y=40;T(D.cfg.phc,W/2,y,'bold 30px Arial','center');y+=36;
+ if(D.cfg.dist){T(D.cfg.dist,W/2,y,'20px Arial','center');y+=32}
+ T('LABORATORY REPORT',W/2,y,'bold 24px Arial','center');y+=26;L(y,3);y+=30;
+ const info=[['Lab No',v.labno,'Date',fmt(v.date)],['Name',v.name,'Age/Sex',(v.age||'-')+' / '+v.sex],['Village',v.vill||'-','Referred by',v.ref||'-']];
+ if(v.mob||v.note)info.push(['Mobile',v.mob||'-','Remarks',v.note||'-']);
+ info.forEach(r=>{T(r[0]+':',P,y,'bold 20px Arial');T(fit(r[1],290,'20px Arial'),P+120,y,'20px Arial');T(r[2]+':',W/2+20,y,'bold 20px Arial');T(fit(r[3],250,'20px Arial'),W/2+150,y,'20px Arial');y+=32});
+ y+=8;const cx=[P,P+40,P+400,P+580,P+700];
+ g.fillStyle='#e6eef1';g.fillRect(P,y,W-2*P,RH);['#','Test','Result','Unit','Ref. range'].forEach((h,i)=>T(h,cx[i]+6,y+RH/2,'bold 19px Arial'));y+=RH;L(y);
+ rows.forEach(r=>{
+  if(r.head){T(r.n,cx[0]+6,y+RH/2,'19px Arial');T(fit(r.t,700,'bold 19px Arial'),cx[1]+6,y+RH/2,'bold 19px Arial')}
+  else{if(r.n)T(r.n,cx[0]+6,y+RH/2,'19px Arial');T(fit(r.t,350,'19px Arial'),cx[1]+6,y+RH/2,'19px Arial');
+   T(fit(r.r,170,'bold 19px Arial'),cx[2]+6,y+RH/2,(r.bad?'bold ':'')+'19px Arial','left',r.bad?'#c0392b':'#000');
+   T(fit(r.u,115,'17px Arial'),cx[3]+6,y+RH/2,'17px Arial');T(fit(r.ref,W-P-cx[4]-6,'17px Arial'),cx[4]+6,y+RH/2,'17px Arial')}
+  y+=RH;g.fillStyle='#ccc';g.fillRect(P,y,W-2*P,1)});
+ y+=70;T('Lab Technician',P,y,'20px Arial');T('Medical Officer',W-P,y,'20px Arial','right');y+=28;
+ T(D.cfg.lt||'',P,y,'bold 20px Arial');T(D.cfg.mo||'',W-P,y,'bold 20px Arial','right');y+=40;
+ T('(L) Low  (H) High – please show this report to the Medical Officer',W/2,y,'italic 16px Arial','center','#555');
+ return c;
+}
+async function waReport(id){
+ const v=D.visits[id];if(!v)return;
+ const blob=await new Promise(r=>reportCanvas(v).toBlob(r,'image/png'));
+ const fname=`Lab_Report_${v.labno}_${(v.name||'').replace(/\W+/g,'_')}.png`;
+ const file=new File([blob],fname,{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){
+  try{await navigator.share({files:[file],title:'Lab Report '+v.labno});return}catch(e){if(e.name==='AbortError')return}
+ }
+ // PC / no share: copy image, open patient's chat, paste with Ctrl+V
+ let copied=false;try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);copied=true}catch(e){}
+ if(!copied){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove()}
+ const m=patNo(id);if(m)window.open('https://wa.me/'+m,'_blank');
+ toast(copied?'Report image copied – in WhatsApp chat press Ctrl+V, then Send':'Report image downloaded – attach it in the WhatsApp chat');
+}
+function waOpenChat(id){const m=patNo(id);if(m)window.open('https://wa.me/'+m,'_blank')}
+function delVisit(id){if(!confirm('Delete this entry? Kit stock will be added back.'))return;del('visits',id);closeModal();render();toast('Deleted')}
+
+/* ================== PATIENTS LIST ================== */
+function renderPatients(){
+ const q=$('#pq').value.toLowerCase().trim(),d=$('#pd').value,po=$('#pposOnly').checked;
+ const l=visits().filter(v=>(!d||v.date===d)&&(!po||(v.tests||[]).some(x=>x.pos))&&(!q||[v.name,v.labno,v.mob,v.vill].join(' ').toLowerCase().includes(q)));
+ $('#patList').innerHTML=`<div class="muted">${l.length} record(s)${l.length>200?' – showing latest 200':''}</div>`+(l.slice(0,200).map(visitItem).join('')||'<p class="muted">No records.</p>');
+}
+
+/* ================== STOCK ================== */
+function renderStock(){
+ $('#stockList').innerHTML=items().map(i=>{
+  const st=stockStatus(i),b=st.lb,e=nearExp(i.id);
+  return `<div class="sitem"><div style="flex:1"><div class="nm" style="font-weight:600">${esc(i.name)}</div>
+  <div class="muted">Min ${i.min} ${esc(i.unit)}${st.dl!==null?' · ~'+st.dl+' days':''} ${e?' · ':''}${expTag(e)}</div>
+  <div style="font-size:12.5px">🏬 PHC Store: <b class="${st.sb<=+i.min?'bad':''}">${st.sb}</b></div>
+  ${st.lvl?`<div class="${st.lvl==='indent'?'bad':'warn'}" style="font-size:12px">${esc(st.msg)}</div>`:''}</div>
+  <div style="text-align:center"><div class="bal ${b<=+i.min?'low':'ok'}">${b}</div><div class="muted" style="font-size:10.5px">Lab</div></div>
+  <div class="flex" style="flex-direction:column;gap:4px"><button class="btn sm" onclick="openRecv('${i.id}')">+</button><button class="btn sec sm" onclick="openOut('${i.id}')">−</button></div>
+  <div class="flex" style="flex-direction:column;gap:4px"><button class="btn sec sm" onclick="openStore('${i.id}')">🏬</button><button class="btn sec sm" onclick="ledger('${i.id}')">📜</button></div></div>`;
+ }).join('');
+}
+const itemOpts=sel=>items().map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${esc(i.name)}</option>`).join('');
+function openRecv(id){
+ showModal(`<h3>Receive Stock</h3>
+ <label class="f">Item</label><select id="rItem" onchange="rHint()">${itemOpts(id)}</select>
+ <div class="row"><div><label class="f">Date</label><input type="date" id="rDate" value="${TODAY()}"></div><div><label class="f">Quantity</label><input type="number" id="rQty" inputmode="numeric"></div></div>
+ <div class="row"><div><label class="f">Batch No.</label><input id="rBatch"></div><div><label class="f">Expiry date</label><input type="date" id="rExp"></div></div>
+ <label class="f">Received from</label><select id="rSrc" onchange="rHint()"><option value="__store">${esc(storeName())}</option><option>Branch Drugs Store, Bhadrachalam</option><option>District Malaria Office</option><option>DMHO Office</option><option>TGMSIDC</option><option>Other</option></select>
+ <div id="rHintBox" class="muted" style="margin-top:4px"></div>
+ <label class="f">Note / Indent No.</label><input id="rNote">
+ <button class="btn full" onclick="saveRecv()">Save Receipt</button><button class="btn sec full" onclick="closeModal()">Cancel</button>`);rHint();
+}
+function rHint(){const b=$('#rHintBox');if(!b)return;b.textContent=$('#rSrc').value==='__store'?`Available in ${storeName()}: ${storeBal($('#rItem').value)} (will be deducted from store)`:''}
+function saveRecv(){
+ const q=+$('#rQty').value;if(!(q>0))return toast('Enter quantity');
+ const fs=$('#rSrc').value==='__store',it=$('#rItem').value;
+ if(fs&&q>storeBal(it)&&!confirm(`${storeName()} balance is only ${storeBal(it)}. Save anyway?`))return;
+ const id=uid();put('txns',id,{id,type:'IN',item:it,date:$('#rDate').value||TODAY(),qty:q,batch:$('#rBatch').value.trim(),exp:$('#rExp').value,src:fs?storeName():$('#rSrc').value,fromStore:fs,note:$('#rNote').value.trim(),ts:Date.now()});
+ closeModal();render();toast('Stock received');
+}
+function openStore(id){
+ id=id||items()[0].id;
+ showModal(`<h3>🏬 ${esc(storeName())} – Stock</h3>
+ <label class="f">Item</label><select id="sItem" onchange="openStore(this.value)">${itemOpts(id)}</select>
+ <p>Current store balance: <b style="font-size:20px">${storeBal(id)}</b> ${esc(D.items[id]?.unit||'')} · Lab balance: <b>${bal(id)}</b></p>
+ <div class="card" style="background:#f6fafb"><h3>Set store balance (as told by Pharmacist)</h3>
+ <div class="row"><div><label class="f">Date</label><input type="date" id="sbDate" value="${TODAY()}"></div><div><label class="f">Store balance now</label><input type="number" id="sbVal" inputmode="numeric"></div></div>
+ <button class="btn full" onclick="setStoreBal()">Update store balance</button></div>
+ <div class="card" style="background:#f6fafb"><h3>Store received from district</h3>
+ <div class="row"><div><label class="f">Date</label><input type="date" id="siDate" value="${TODAY()}"></div><div><label class="f">Quantity</label><input type="number" id="siQty" inputmode="numeric"></div></div>
+ <label class="f">From</label><select id="siSrc"><option>Branch Drugs Store, Bhadrachalam</option><option>District Malaria Office</option><option>DMHO Office</option><option>TGMSIDC</option><option>Other</option></select>
+ <label class="f">Note / Indent No.</label><input id="siNote">
+ <button class="btn full" onclick="saveStoreIn()">Save store receipt</button></div>
+ <button class="btn sec full" onclick="closeModal()">Close</button>`);
+}
+function setStoreBal(){
+ const it=$('#sItem').value,v=$('#sbVal').value;if(v==='')return toast('Enter store balance');
+ const d=+v-storeBal(it,$('#sbDate').value);if(!d)return toast('Balance already '+v);
+ const id=uid();put('txns',id,{id,type:'SADJ',item:it,date:$('#sbDate').value||TODAY(),qty:d,reason:'Store balance updated to '+v,ts:Date.now()});
+ render();openStore(it);toast('Store balance updated');
+}
+function saveStoreIn(){
+ const it=$('#sItem').value,q=+$('#siQty').value;if(!(q>0))return toast('Enter quantity');
+ const id=uid();put('txns',id,{id,type:'SIN',item:it,date:$('#siDate').value||TODAY(),qty:q,src:$('#siSrc').value,note:$('#siNote').value.trim(),ts:Date.now()});
+ render();openStore(it);toast('Store receipt saved');
+}
+function openOut(id){
+ showModal(`<h3>Stock Out / Adjustment</h3>
+ <label class="f">Item</label><select id="oItem">${itemOpts(id)}</select>
+ <div class="row"><div><label class="f">Date</label><input type="date" id="oDate" value="${TODAY()}"></div><div><label class="f">Quantity</label><input type="number" id="oQty" inputmode="numeric"></div></div>
+ <label class="f">Reason</label><select id="oType"><option value="WASTE|Expired">Expired</option><option value="WASTE|Damaged / Invalid test">Damaged / Invalid test</option><option value="ISSUE|Issued to sub-centre / camp">Issued to sub-centre / camp</option><option value="ADJ-|Physical verification (less)">Physical verification – less</option><option value="ADJ+|Physical verification (more)">Physical verification – more</option></select>
+ <label class="f">Note</label><input id="oNote">
+ <button class="btn full" onclick="saveOut()">Save</button><button class="btn sec full" onclick="closeModal()">Cancel</button>`);
+}
+function saveOut(){
+ let q=+$('#oQty').value;if(!(q>0))return toast('Enter quantity');
+ let [type,reason]=$('#oType').value.split('|');
+ if(type==='ADJ-'){type='ADJ';q=-q}else if(type==='ADJ+')type='ADJ';
+ const id=uid();put('txns',id,{id,type,item:$('#oItem').value,date:$('#oDate').value||TODAY(),qty:q,reason,note:$('#oNote').value.trim(),ts:Date.now()});
+ closeModal();render();toast('Saved');
+}
+function ledger(item){
+ const i=D.items[item],rows=[];
+ Object.values(D.txns).filter(t=>t.item===item&&!STORE_T.includes(t.type)).forEach(t=>rows.push({date:t.date,id:t.id,desc:t.type==='IN'?`Received – ${t.src||''}${t.batch?' · B:'+t.batch:''}${t.exp?' · Exp '+fmt(t.exp):''}`:(t.reason||t.type)+(t.note?' – '+t.note:''),inq:(t.type==='IN'||(t.type==='ADJ'&&t.qty>0))?Math.abs(t.qty):0,outq:(t.type==='WASTE'||t.type==='ISSUE'||(t.type==='ADJ'&&t.qty<0))?Math.abs(t.qty):0}));
+ const used={};Object.values(D.visits).forEach(v=>(v.tests||[]).forEach(x=>{if(x.item===item)used[v.date]=(used[v.date]||0)+1}));
+ Object.entries(used).forEach(([d,n])=>rows.push({date:d,desc:'Used for patient tests',inq:0,outq:n}));
+ rows.sort((a,b)=>a.date.localeCompare(b.date)||(b.inq-a.inq));
+ let r=0;const tr=rows.map(x=>{r+=x.inq-x.outq;return `<tr><td>${fmt(x.date)}</td><td>${esc(x.desc)}${x.id?` <a href="#" onclick="delTxn('${x.id}','${item}');return false" class="noprint" style="color:var(--bad)">✕</a>`:''}</td><td class="n">${x.inq||''}</td><td class="n">${x.outq||''}</td><td class="n"><b>${r}</b></td></tr>`}).join('');
+ const bt=batches(item);
+ const srows=Object.values(D.txns).filter(t=>t.item===item&&(STORE_T.includes(t.type)||(t.type==='IN'&&t.fromStore))).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));
+ let sr=0;const str=srows.map(t=>{const q=t.type==='IN'?-t.qty:+t.qty;sr+=q;return `<tr><td>${fmt(t.date)}</td><td>${t.type==='SIN'?'Received from '+esc(t.src||''):t.type==='SADJ'?esc(t.reason||'Adjustment'):'Issued to Lab'}${t.type!=='IN'?` <a href="#" onclick="delTxn('${t.id}','${item}');return false" class="noprint" style="color:var(--bad)">✕</a>`:''}</td><td class="n">${q>0?q:''}</td><td class="n">${q<0?-q:''}</td><td class="n"><b>${sr}</b></td></tr>`}).join('');
+ const h=`<h3>Stock Ledger – ${esc(i.name)}</h3>
+ ${bt.length?`<p class="muted">Batches in hand: ${bt.map(b=>`${esc(b.batch||'-')} (${b.left}, ${b.exp?'exp '+fmt(b.exp):'no exp'})`).join('; ')}</p>`:''}
+ <div class="tw"><table><tr><th>Date</th><th>Particulars</th><th class="n">In</th><th class="n">Out</th><th class="n">Bal</th></tr>${tr||'<tr><td colspan="5">No transactions</td></tr>'}</table></div>
+ <h3 style="margin-top:14px">🏬 ${esc(storeName())} ledger</h3>
+ <div class="tw"><table><tr><th>Date</th><th>Particulars</th><th class="n">In</th><th class="n">Out</th><th class="n">Bal</th></tr>${str||'<tr><td colspan="5">No store entries</td></tr>'}</table></div>`;
+ showModal(h+`<div class="flex noprint" style="margin-top:12px"><button class="btn sm" onclick="printHTML(document.querySelector('#mbox').innerHTML)">🖨 Print</button><button class="btn sec sm" onclick="closeModal()">Close</button></div>`);
+}
+function delTxn(id,item){if(!confirm('Delete this stock transaction?'))return;del('txns',id);ledger(item);render()}
+
+/* ================== REPORTS ================== */
+let rVill='',rPosOnly=false,rMode='day',rDay=TODAY(),rMonth=TODAY().slice(0,7),rFrom=TODAY().slice(0,8)+'01',rTo=TODAY(),lastRep=null;
+document.querySelectorAll('#rSeg button').forEach(b=>b.onclick=()=>{rMode=b.dataset.m;document.querySelectorAll('#rSeg button').forEach(x=>x.classList.toggle('on',x===b));renderReport()});
+function period(){
+ if(rMode==='day')return [rDay,rDay,'Daily Report – '+fmt(rDay)];
+ if(rMode==='week'){const d=new Date(rDay+'T00:00'),s=addDays(rDay,-((d.getDay()+6)%7)),e=addDays(s,6);return [s,e,`Weekly Report – ${fmt(s)} to ${fmt(e)}`]}
+ if(rMode==='month'){const [y,m]=rMonth.split('-').map(Number),e=iso(new Date(y,m,0));return [rMonth+'-01',e,'Monthly Report – '+new Date(y,m-1,1).toLocaleString('en-IN',{month:'long',year:'numeric'})]}
+ return [rFrom,rTo,`Report – ${fmt(rFrom)} to ${fmt(rTo)}`];
+}
+function renderReport(){
+ const inp=rMode==='month'?`<label class="f">Month</label><input type="month" value="${rMonth}" onchange="rMonth=this.value;renderReport()">`
+  :rMode==='custom'?`<div class="row"><div><label class="f">From</label><input type="date" value="${rFrom}" onchange="rFrom=this.value;renderReport()"></div><div><label class="f">To</label><input type="date" value="${rTo}" onchange="rTo=this.value;renderReport()"></div></div>`
+  :`<label class="f">${rMode==='week'?'Any date in the week':'Date'}</label><input type="date" value="${rDay}" onchange="rDay=this.value;renderReport()">`;
+ const vills=[...new Set(Object.values(D.visits).map(v=>v.vill||'(not entered)'))].sort();
+ $('#rInputs').innerHTML=inp+`<div class="row"><div><label class="f">Village</label><select onchange="rVill=this.value;renderReport()"><option value="">All villages</option>${vills.map(x=>`<option ${x===rVill?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
+ <div><label class="f">&nbsp;</label><label class="muted" style="display:flex;gap:6px;align-items:center;padding:10px 0"><input type="checkbox" style="width:auto" ${rPosOnly?'checked':''} onchange="rPosOnly=this.checked;renderReport()"> Village list: positives only</label></div></div>`;
+ let [from,to,label]=period();
+ if(rVill)label+=' – '+rVill;
+ const vs=Object.values(D.visits).filter(v=>v.date>=from&&v.date<=to&&(!rVill||(v.vill||'(not entered)')===rVill)).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));
+ const bt={},bd={},vill={},ref={};let nT=0,nP=0,m=0,f=0;
+ vs.forEach(v=>{
+  v.sex==='F'?f++:m++;ref[v.ref||'-']=(ref[v.ref||'-']||0)+1;
+  const posDis=new Set();
+  (v.tests||[]).forEach(x=>{
+   nT++;if(x.pos)nP++;
+   const o=bt[x.t]||(bt[x.t]={name:x.name,dis:x.dis,type:x.type,n:0,m:0,f:0,pos:0,pm:0,pf:0,sp:{}});
+   o.n++;v.sex==='F'?o.f++:o.m++;
+   if(x.pos){o.pos++;v.sex==='F'?o.pf++:o.pm++;if(x.type==='mal'||x.type==='dng')o.sp[x.res]=(o.sp[x.res]||0)+1;if(x.type==='panel')(x.params||[]).forEach(p=>{const f=pflag(p,x.res[p.k]);if(f){const k=p.name+(f==='L'?' low':f==='H'?' high':' '+x.res[p.k]);o.sp[k]=(o.sp[k]||0)+1}});posDis.add(x.dis)}
+   const d=bd[x.dis]||(bd[x.dis]={tested:new Set(),pos:new Set(),n:0});d.n++;d.tested.add(v.id);if(x.pos)d.pos.add(v.id);
+  });
+  posDis.forEach(ds=>{const k=v.vill||'(not entered)';vill[k]=vill[k]||{};vill[k][ds]=(vill[k][ds]||0)+1});
+ });
+ const pct=(a,b)=>b?(a*100/b).toFixed(1)+'%':'-';
+ const order=tests().map(t=>t.id);
+ const btRows=Object.entries(bt).sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0])).map(([,o])=>o);
+ const disRows=Object.entries(bd).sort((a,b)=>b[1].pos.size-a[1].pos.size||a[0].localeCompare(b[0]));
+ const villDis=[...new Set(Object.values(vill).flatMap(o=>Object.keys(o)))];
+ const stockRows=items().map(i=>{const op=bal(i.id,addDays(from,-1)),mv=mov(i.id,from,to);return {i,op,...mv,cl:op+mv.in-mv.used-mv.out,sb:storeBal(i.id,to)}}).filter(r=>r.op||r.in||r.used||r.out||r.cl||r.sb);
+ const malSp=['Pf','Pv','Mixed (Pf+Pv)'].map(s=>[s,btRows.filter(o=>o.type==='mal').reduce((a,o)=>a+(o.sp[s]||0),0)]);
+ lastRep={label,from,to,btRows,disRows,vs};
+
+ const html=`<div class="card"><h3>${esc(label)}</h3>
+ <div class="grid">
+  <div class="kpi"><span>Patients</span><b>${vs.length}</b></div><div class="kpi"><span>Male / Female</span><b>${m} / ${f}</b></div>
+  <div class="kpi"><span>Tests done</span><b>${nT}</b></div><div class="kpi red"><span>Positive / Abnormal</span><b>${nP}</b></div>
+ </div></div>
+ <div class="card"><h3>Disease-wise summary</h3><div class="tw"><table><tr><th>Disease</th><th class="n">Patients tested</th><th class="n">Tests</th><th class="n">Positive patients</th><th class="n">Positivity</th></tr>
+ ${disRows.map(([k,d])=>`<tr><td>${esc(k)}</td><td class="n">${d.tested.size}</td><td class="n">${d.n}</td><td class="n ${d.pos.size?'pos':''}">${d.pos.size}</td><td class="n">${pct(d.pos.size,d.tested.size)}</td></tr>`).join('')||'<tr><td colspan="5">No tests in this period</td></tr>'}</table></div></div>
+ <div class="card"><h3>Test-wise report</h3><div class="tw"><table><tr><th>Test</th><th class="n">Done</th><th class="n">M</th><th class="n">F</th><th class="n">+ve / Abn</th><th class="n">+ve M</th><th class="n">+ve F</th><th class="n">Neg / Normal</th><th class="n">Positivity</th></tr>
+ ${btRows.map(o=>`<tr><td>${esc(o.name)}${Object.keys(o.sp).length?`<br><span class="muted">${Object.entries(o.sp).map(([k,n])=>esc(k)+': '+n).join(', ')}</span>`:''}</td><td class="n">${o.n}</td><td class="n">${o.m}</td><td class="n">${o.f}</td><td class="n ${o.pos?'pos':''}">${o.pos}</td><td class="n">${o.pm}</td><td class="n">${o.pf}</td><td class="n">${o.n-o.pos}</td><td class="n">${pct(o.pos,o.n)}</td></tr>`).join('')||'<tr><td colspan="9">No tests</td></tr>'}
+ ${btRows.length?`<tr><th>Total</th><th class="n">${nT}</th><th></th><th></th><th class="n">${nP}</th><th></th><th></th><th class="n">${nT-nP}</th><th class="n">${pct(nP,nT)}</th></tr>`:''}</table></div></div>
+ ${malSp.some(s=>s[1])?`<div class="card"><h3>Malaria species</h3><table><tr>${malSp.map(s=>`<th class="n">${s[0]}</th>`).join('')}<th class="n">Total</th></tr><tr>${malSp.map(s=>`<td class="n">${s[1]}</td>`).join('')}<td class="n"><b>${malSp.reduce((a,s)=>a+s[1],0)}</b></td></tr></table></div>`:''}
+ ${villDis.length?`<div class="card"><h3>Village-wise positive patients</h3><div class="tw"><table><tr><th>Village</th>${villDis.map(d=>`<th class="n">${esc(d)}</th>`).join('')}</tr>
+ ${Object.entries(vill).sort().map(([k,o])=>`<tr><td>${esc(k)}</td>${villDis.map(d=>`<td class="n ${o[d]?'pos':''}">${o[d]||''}</td>`).join('')}</tr>`).join('')}</table></div></div>`:''}
+ ${disPosHTML(vs)}
+ ${villPatHTML(vs)}
+ ${vs.length?`<div class="card"><h3>Referral source</h3><table><tr>${Object.keys(ref).map(k=>`<th class="n">${esc(k)}</th>`).join('')}</tr><tr>${Object.values(ref).map(n=>`<td class="n">${n}</td>`).join('')}</tr></table></div>`:''}
+ <div class="card"><h3>Kit stock statement</h3><div class="tw"><table><tr><th>Item</th><th class="n">Opening</th><th class="n">Rcvd from ${esc(storeName())}</th><th class="n">Rcvd other</th><th class="n">Used (tests)</th><th class="n">Wasted / Issued</th><th class="n">Closing (Lab)</th><th class="n">${esc(storeName())} balance</th></tr>
+ ${stockRows.map(r=>`<tr><td>${esc(r.i.name)}</td><td class="n">${r.op}</td><td class="n">${r.inS}</td><td class="n">${r.in-r.inS}</td><td class="n">${r.used}</td><td class="n">${r.out}</td><td class="n ${r.cl<=+r.i.min?'pos':''}">${r.cl}</td><td class="n ${r.sb<=+r.i.min?'pos':''}">${r.sb}</td></tr>`).join('')||'<tr><td colspan="8">No stock data</td></tr>'}</table></div></div>
+ ${vs.length?`<div class="card"><h3>Positive line list</h3><div class="tw"><table><tr><th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Village</th><th>Test – Result</th></tr>
+ ${vs.filter(v=>(v.tests||[]).some(x=>x.pos)).map(v=>`<tr><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.vill||'')}</td><td>${(v.tests||[]).filter(x=>x.pos).map(x=>esc(x.name+': '+resText(x))).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="6">No positives</td></tr>'}</table></div></div>`:''}`;
+ $('#repOut').innerHTML=html;
+}
+function disPosHTML(vs,instCol){
+ const g={};vs.forEach(v=>(v.tests||[]).filter(x=>x.pos).forEach(x=>{(g[x.dis]=g[x.dis]||[]).push({v,x})}));
+ const ks=Object.keys(g).sort((a,b)=>g[b].length-g[a].length);if(!ks.length)return '';
+ return `<div class="card"><h3>Disease-wise positive patients</h3>`+ks.map(k=>`<div style="margin:10px 0 4px;font-weight:700;color:var(--bad)">${esc(k)} – ${g[k].length} positive</div>
+ <div class="tw"><table><tr><th>#</th>${instCol?'<th>Institution</th>':''}<th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Village</th><th>Mobile</th><th>Result</th></tr>
+ ${g[k].map((o,i)=>`<tr><td>${i+1}</td>${instCol?`<td>${esc(o.v._inst||'')}</td>`:''}<td>${fmt(o.v.date)}</td><td>${esc(o.v.labno)}</td><td>${esc(o.v.name)}</td><td>${esc(o.v.age||'-')}/${esc(o.v.sex)}</td><td>${esc(o.v.vill||'')}</td><td>${esc(o.v.mob||'')}</td><td class="pos">${esc(o.x.name)}: ${esc(resText(o.x))}</td></tr>`).join('')}</table></div>`).join('')+`</div>`;
+}
+function villPatHTML(vs){
+ const g={};vs.filter(v=>!rPosOnly||(v.tests||[]).some(x=>x.pos)).forEach(v=>{const k=v.vill||'(not entered)';(g[k]=g[k]||[]).push(v)});
+ const ks=Object.keys(g).sort();if(!ks.length)return '';
+ return `<div class="card"><h3>Village-wise patient list${rPosOnly?' (positives only)':''}</h3>`+ks.map(k=>{
+  const l=g[k],pc=l.filter(v=>(v.tests||[]).some(x=>x.pos)).length;
+  return `<div style="margin:10px 0 4px;font-weight:700;color:var(--p)">${esc(k)} <span class="muted">– ${l.length} patient(s), ${pc} positive</span></div>
+  <div class="tw"><table><tr><th>#</th><th>Date</th><th>Lab No</th><th>Name</th><th>Age/Sex</th><th>Mobile</th><th>Tests – Result</th></tr>
+  ${l.map((v,i)=>`<tr><td>${i+1}</td><td>${fmt(v.date)}</td><td>${esc(v.labno)}</td><td>${esc(v.name)}</td><td>${esc(v.age||'-')}/${esc(v.sex)}</td><td>${esc(v.mob||'')}</td><td>${(v.tests||[]).map(x=>`<span class="${x.pos?'pos':''}">${esc(x.name)}: ${esc(resText(x))}</span>`).join('<br>')}</td></tr>`).join('')}</table></div>`;
+ }).join('')+`</div>`;
+}
+function csvVillage(){
+ const r=lastRep,rows=[[D.cfg.phc],[r.label],[],['Village','Date','Lab No','Name','Age','Sex','Mobile','Test','Result','Positive']];
+ [...r.vs].filter(v=>!rPosOnly||(v.tests||[]).some(x=>x.pos)).sort((a,b)=>(a.vill||'').localeCompare(b.vill||'')||a.date.localeCompare(b.date)).forEach(v=>(v.tests||[]).forEach(x=>rows.push([v.vill||'(not entered)',fmt(v.date),v.labno,v.name,v.age,v.sex,v.mob,x.name,resText(x,true),x.pos?'Yes':'No'])));
+ dl(`Lab_Villagewise_${r.from}_${r.to}.csv`,rows);
+}
+function printReport(){
+ printHTML(`<div class="ph"><b>${esc(D.cfg.phc)}</b>${D.cfg.dist?'<br>'+esc(D.cfg.dist):''}<br><b>LABORATORY ${esc(lastRep.label.toUpperCase())}</b></div>`+$('#repOut').innerHTML.replace(/<h3>.*?<\/h3>/,'')+
+ `<div style="display:flex;justify-content:space-between;margin-top:40px"><div>Lab Technician<br><b>${esc(D.cfg.lt||'')}</b></div><div style="text-align:right">Medical Officer<br><b>${esc(D.cfg.mo||'')}</b></div></div>`);
+}
+function printHTML(h){document.body.classList.remove('rc');const st=document.getElementById('pgst');if(st)st.textContent='';$('#printArea').innerHTML=h;document.body.classList.add('pa');setTimeout(()=>window.print(),80)}
+window.addEventListener('afterprint',()=>{document.body.classList.remove('pa','rc');const st=document.getElementById('pgst');if(st)st.textContent=''});
+function dl(name,rows){
+ const csv='\ufeff'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
+function csvSummary(){
+ const r=lastRep,rows=[[D.cfg.phc],[r.label],[],['Disease','Patients tested','Tests','Positive patients']];
+ r.disRows.forEach(([k,d])=>rows.push([k,d.tested.size,d.n,d.pos.size]));
+ rows.push([],['Test','Done','Male','Female','Positive/Abnormal','Positive M','Positive F','Negative','Breakup']);
+ r.btRows.forEach(o=>rows.push([o.name,o.n,o.m,o.f,o.pos,o.pm,o.pf,o.n-o.pos,Object.entries(o.sp).map(([k,n])=>k+':'+n).join('; ')]));
+ dl(`Lab_Summary_${r.from}_${r.to}.csv`,rows);
+}
+function csvLineList(){
+ const r=lastRep,rows=[['Date','Lab No','Name','Age','Sex','Mobile','Village','Referred by','Test','Disease','Result','Unit','Positive/Abnormal','Remarks']];
+ r.vs.forEach(v=>(v.tests||[]).forEach(x=>rows.push([fmt(v.date),v.labno,v.name,v.age,v.sex,v.mob,v.vill,v.ref,x.name,x.dis,resText(x,true),x.unit,x.pos?'Yes':'No',v.note])));
+ dl(`Lab_LineList_${r.from}_${r.to}.csv`,rows);
+}
+
+/* ================== SETTINGS ================== */
+function openSettings(){
+ const fbo=getFB(),fb=fbo?JSON.stringify(fbo):null;
+ showModal(`<h3>Settings</h3>
+ <label class="f">PHC name</label><input id="sPhc" value="${esc(D.cfg.phc)}">
+ <label class="f">District / Line 2</label><input id="sDist" value="${esc(D.cfg.dist||'')}">
+ <div class="row"><div><label class="f">Lab Technician</label><input id="sLt" value="${esc(D.cfg.lt)}"></div><div><label class="f">Medical Officer</label><input id="sMo" value="${esc(D.cfg.mo)}"></div></div>
+ <div class="row"><div><label class="f">Lab No. prefix</label><input id="sPre" value="${esc(D.cfg.prefix)}" maxlength="6"></div>
+ <div><label class="f">Receipt printer paper</label><select id="sPaper"><option value="58" ${D.cfg.paper!=='80'?'selected':''}>58 mm (2 inch)</option><option value="80" ${D.cfg.paper==='80'?'selected':''}>80 mm (3 inch)</option></select></div></div>
+ <button class="btn full" onclick="saveCfg()">Save details</button>
+ <hr style="margin:18px 0;border:0;border-top:1px solid var(--bd)">
+ <h3>Cloud sync (Firebase)</h3>
+ <p class="muted">${fb?'✅ Connected config saved on this device.':'Not connected – data is saved on this device only.'} Paste the firebaseConfig from Firebase console (must include databaseURL).</p>
+ <textarea id="sFb" placeholder='const firebaseConfig = { apiKey: "...", authDomain: "...", databaseURL: "https://....firebasedatabase.app", projectId: "..." };'>${esc(fb?JSON.stringify(JSON.parse(fb),null,1):'')}</textarea>
+ ${fb?`<div class="card" style="background:#eef7f0;margin-top:8px"><b>📲 Connect other phones / PCs</b><p class="muted" style="margin:4px 0">Send this link to the other device and open it there – it connects automatically.</p>
+ <div class="flex"><button class="btn sm" onclick="copyLink()">📋 Copy link</button><button class="btn sm" style="background:#25d366" onclick="waLink()">WhatsApp</button></div></div>`:''}
+ <div class="flex" style="margin-top:8px"><button class="btn sm" onclick="saveFb()">Connect</button>${fb?'<button class="btn red sm" onclick="fbOff()">Disconnect</button>':''}</div>
+ <hr style="margin:18px 0;border:0;border-top:1px solid var(--bd)">
+ <h3>Tests master</h3><div class="tw"><table><tr><th>Test</th><th>Disease</th><th>Kit</th><th></th></tr>
+ ${tests().map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.disease)}</td><td>${esc(D.items[t.item]?.name||'-')}</td><td><a href="#" style="color:var(--bad)" onclick="rmTest('${t.id}');return false">✕</a></td></tr>`).join('')}</table></div>
+ <details style="margin-top:8px"><summary class="btn sec sm" style="display:inline-block">+ Add test</summary>
+  <label class="f">Test name</label><input id="ntName"><label class="f">Disease (for disease-wise report)</label><input id="ntDis" list="disList"><datalist id="disList">${[...new Set(tests().map(t=>t.disease))].map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+  <label class="f">Kit deducted per test</label><select id="ntItem"><option value="">— none —</option>${itemOpts('')}</select>
+  <label class="f">Result type</label><select id="ntType">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+  <div class="row3"><div><label class="f">Abnormal if below</label><input id="ntLo" type="number"></div><div><label class="f">Abnormal if above</label><input id="ntHi" type="number"></div><div><label class="f">Unit</label><input id="ntUnit"></div></div>
+  <button class="btn full" onclick="addTest()">Add test</button></details>
+ <h3 style="margin-top:18px">Kit items &amp; minimum levels</h3>
+ ${items().map(i=>`<div class="flex" style="padding:4px 0"><span style="flex:1">${esc(i.name)}</span><input type="number" value="${i.min}" style="width:80px" onchange="setMin('${i.id}',this.value)"><a href="#" style="color:var(--bad)" onclick="rmItem('${i.id}');return false">✕</a></div>`).join('')}
+ <details style="margin-top:8px"><summary class="btn sec sm" style="display:inline-block">+ Add kit item</summary>
+  <label class="f">Item name</label><input id="niName"><div class="row"><div><label class="f">Unit</label><input id="niUnit" value="tests"></div><div><label class="f">Minimum level</label><input id="niMin" type="number" value="10"></div></div>
+  <button class="btn full" onclick="addItem()">Add item</button></details>
+ <hr style="margin:18px 0;border:0;border-top:1px solid var(--bd)">
+ <h3>Backup</h3><div class="flex"><button class="btn sec sm" onclick="backup()">⬇ Download backup</button>
+ <label class="btn sec sm">⬆ Restore<input type="file" accept=".json" style="display:none" onchange="restore(this)"></label></div>
+ <button class="btn sec full" onclick="closeModal()">Close</button>`);
+}
+function saveCfg(){setTimeout(()=>{if(db)db.ref('institutions/'+PHC).update({code:PHC,name:D.cfg.phc})},0);D.cfg.phc=$('#sPhc').value.trim()||'PHC';D.cfg.dist=$('#sDist').value.trim();D.cfg.lt=$('#sLt').value.trim();D.cfg.mo=$('#sMo').value.trim();D.cfg.paper=$('#sPaper').value;D.cfg.prefix=($('#sPre').value.trim()||'LAB').replace(/[^A-Za-z0-9]/g,'');putCfg();render();toast('Saved')}
+function saveFb(){
+ const s=$('#sFb').value,c={};let m;const re=/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g;while((m=re.exec(s)))c[m[1]]=m[2];
+ if(!c.databaseURL||!c.apiKey)return toast('Config must include apiKey and databaseURL');
+ localStorage.setItem(LSFB,JSON.stringify(c));location.reload();
+}
+function fbOff(){localStorage.setItem(LSFB,'off');location.reload()}
+function connLink(){const c=JSON.stringify(getFB());return location.origin+location.pathname+'?phc='+PHC+(PHC==='PRN'?'':'&n='+encodeURIComponent(D.cfg.phc))+'#cfg='+btoa(unescape(encodeURIComponent(c)))}
+function copyLink(){const l=connLink();(navigator.clipboard?navigator.clipboard.writeText(l):Promise.reject()).then(()=>toast('Link copied – send it to the other device')).catch(()=>prompt('Copy this link:',l))}
+function waLink(){window.open('https://wa.me/?text='+encodeURIComponent('Lab Register – '+D.cfg.phc+' (tap to open & connect):\n'+connLink()),'_blank')}
+function addTest(){
+ const n=$('#ntName').value.trim(),d=$('#ntDis').value.trim();if(!n||!d)return toast('Enter test name and disease');
+ const id='t'+uid();put('tests',id,{id,name:n,disease:d,item:$('#ntItem').value,type:$('#ntType').value,lo:$('#ntLo').value,hi:$('#ntHi').value,unit:$('#ntUnit').value.trim(),o:99});
+ $('#testRows').innerHTML='';openSettings();toast('Test added');
+}
+function rmTest(id){if(!confirm('Remove this test from the list? Old records stay.'))return;del('tests',id);$('#testRows').innerHTML='';openSettings()}
+function addItem(){const n=$('#niName').value.trim();if(!n)return toast('Enter item name');const id='i'+uid();put('items',id,{id,name:n,unit:$('#niUnit').value.trim()||'nos',min:+$('#niMin').value||0,o:99});openSettings();toast('Item added')}
+function rmItem(id){if(tests().some(t=>t.item===id))return toast('Item is linked to a test – remove the test first');if(Object.values(D.txns).some(t=>t.item===id))return toast('Item has stock entries – cannot remove');if(!confirm('Remove item?'))return;del('items',id);openSettings()}
+function setMin(id,v){put('items',id,Object.assign({},D.items[id],{min:+v||0}));toast('Minimum updated')}
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download=`lab_backup_${TODAY()}.json`;a.click()}
+function restore(inp){
+ const f=inp.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const d=norm(JSON.parse(r.result));if(!confirm('Replace ALL current data with this backup?'))return;D=d;persist();if(db)db.ref(ROOT).set(D);closeModal();$('#testRows').innerHTML='';render();toast('Restored')}catch(e){toast('Invalid backup file')}};
+ r.readAsText(f);
+}
+
+/* ================== DISTRICT DASHBOARD ================== */
+let DI={inst:{},data:{},mode:'day',date:TODAY(),month:TODAY().slice(0,7)};
+async function distInit(){
+ document.querySelector('header .ib[aria-label=Settings]').style.display='none';
+ const H=$('#hTitle');H.firstChild.textContent='District Lab Dashboard';$('#hSub').textContent='Bhadradri Kothagudem – all institutions';
+ document.querySelector('nav').style.display='none';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-home'));
+ const box=$('#p-home');
+ try{
+  if(sessionStorage.getItem('distok')!=='1'){
+   const pin=(await db.ref('district/pin').once('value')).val();
+   if(!pin){const p=prompt('First time: create a district PIN (4–6 digits)');if(!p||!/^\d{4,6}$/.test(p)){box.innerHTML='<div class="card">PIN not set.</div>';return}await db.ref('district/pin').set(p)}
+   else{const p=prompt('Enter district PIN');if(p!==String(pin)){box.innerHTML='<div class="card bad">Wrong PIN. Reload to try again.</div>';return}}
+   sessionStorage.setItem('distok','1');
+  }
+  await distLoad();
+ }catch(e){box.innerHTML='<div class="card bad">Error: '+esc(e.message)+'</div>'}
+}
+async function distLoad(){
+ $('#p-home').innerHTML='<div class="card">Loading all institutions…</div>';
+ DI.inst=(await db.ref('institutions').once('value')).val()||{};
+ if(!DI.inst.PRN){DI.inst.PRN={code:'PRN',name:'PHC Parnasala'};db.ref('institutions/PRN').set(DI.inst.PRN)}
+ const codes=Object.keys(DI.inst);
+ const snaps=await Promise.all(codes.map(c=>db.ref(rootOf(c)).once('value')));
+ DI.data={};codes.forEach((c,i)=>DI.data[c]=norm(snaps[i].val()));
+ distRender();
+}
+function distPeriod(){
+ if(DI.mode==='day')return [DI.date,DI.date,'Daily – '+fmt(DI.date)];
+ if(DI.mode==='week'){const d=new Date(DI.date+'T00:00'),s=addDays(DI.date,-((d.getDay()+6)%7)),e=addDays(s,6);return [s,e,`Week ${fmt(s)} to ${fmt(e)}`]}
+ const [y,m]=DI.month.split('-').map(Number);return [DI.month+'-01',iso(new Date(y,m,0)),'Month – '+new Date(y,m-1,1).toLocaleString('en-IN',{month:'long',year:'numeric'})];
+}
+function distRender(){
+ const [from,to,label]=distPeriod();const codes=Object.keys(DI.inst).sort((a,b)=>(DI.inst[a].name||a).localeCompare(DI.inst[b].name||b));
+ const save=D;const rows=[],allV=[],disSet=new Set();
+ codes.forEach(c=>{D=DI.data[c];const vs=Object.values(D.visits).filter(v=>v.date>=from&&v.date<=to).map(v=>Object.assign({},v,{_inst:DI.inst[c].name||c}));
+  const pd={};let nT=0,nP=0;vs.forEach(v=>{const s=new Set();(v.tests||[]).forEach(x=>{nT++;if(x.pos){nP++;s.add(x.dis)}});s.forEach(d=>{pd[d]=(pd[d]||0)+1;disSet.add(d)})});
+  const low=items().map(i=>({i,s:stockStatus(i)})).filter(o=>o.s.lvl==='indent'||o.s.lvl==='collect');
+  const last=Object.values(D.visits).reduce((m,v)=>v.date>m?v.date:m,'');
+  rows.push({c,name:DI.inst[c].name||c,n:vs.length,nT,nP,pd,low,last});allV.push(...vs)});
+ D=save;
+ const dis=['Malaria','Dengue',...[...disSet].filter(d=>d!=='Malaria'&&d!=='Dengue').sort()];
+ const tot=k=>rows.reduce((a,r)=>a+(typeof k==='function'?k(r):r[k]),0);
+ DI.lastV=allV;DI.label=label;
+ const inp=DI.mode==='month'?`<input type="month" value="${DI.month}" onchange="DI.month=this.value;distRender()">`:`<input type="date" value="${DI.date}" onchange="DI.date=this.value;distRender()">`;
+ $('#p-home').innerHTML=`<div class="card noprint"><div class="seg">${['day','week','month'].map(m=>`<button class="${DI.mode===m?'on':''}" onclick="DI.mode='${m}';distRender()">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>${inp}
+ <div class="flex" style="margin-top:10px"><button class="btn sm" onclick="distLoad()">🔄 Refresh</button><button class="btn sm" onclick="printHTML($('#distOut').innerHTML)">🖨 Print</button><button class="btn sec sm" onclick="distCSV()">⬇ Positive list CSV</button><button class="btn sec sm" onclick="distManage()">🏥 Institutions &amp; links</button></div></div>
+ <div id="distOut"><div class="ph"><b>Bhadradri Kothagudem District – Laboratory Report</b><br>${esc(label)}</div>
+ <div class="grid" style="margin:10px 0"><div class="kpi"><span>Institutions</span><b>${rows.length}</b></div><div class="kpi"><span>Reporting (entries)</span><b>${rows.filter(r=>r.n).length}</b></div><div class="kpi"><span>Patients</span><b>${tot('n')}</b></div><div class="kpi"><span>Tests</span><b>${tot('nT')}</b></div><div class="kpi red"><span>Malaria +ve</span><b>${tot(r=>r.pd.Malaria||0)}</b></div><div class="kpi red"><span>Dengue +ve</span><b>${tot(r=>r.pd.Dengue||0)}</b></div></div>
+ <div class="card"><h3>Institution-wise summary</h3><div class="tw"><table><tr><th>#</th><th>Institution</th><th class="n">Patients</th><th class="n">Tests</th>${dis.map(d=>`<th class="n">${esc(d)} +ve</th>`).join('')}<th>Kit alerts</th><th>Last entry</th></tr>
+ ${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.name)}</td><td class="n">${r.n}</td><td class="n">${r.nT}</td>${dis.map(d=>`<td class="n ${r.pd[d]?'pos':''}">${r.pd[d]||''}</td>`).join('')}<td style="font-size:12px">${r.low.map(o=>`<span class="${o.s.lvl==='indent'?'bad':'warn'}">${esc(o.i.name)} (${o.s.lb})</span>`).join('<br>')}</td><td>${r.last?fmt(r.last):'<span class="bad">No entries</span>'}</td></tr>`).join('')}
+ <tr><th></th><th>Total</th><th class="n">${tot('n')}</th><th class="n">${tot('nT')}</th>${dis.map(d=>`<th class="n">${tot(r=>r.pd[d]||0)}</th>`).join('')}<th></th><th></th></tr></table></div></div>
+ ${disPosHTML(allV,true)||'<div class="card muted">No positive patients in this period.</div>'}</div>`;
+}
+function distCSV(){const rows=[['Bhadradri Kothagudem District'],[DI.label],[],['Disease','Institution','Date','Lab No','Name','Age','Sex','Village','Mobile','Test','Result']];
+ DI.lastV.forEach(v=>(v.tests||[]).filter(x=>x.pos).forEach(x=>rows.push([x.dis,v._inst,fmt(v.date),v.labno,v.name,v.age,v.sex,v.vill,v.mob,x.name,resText(x,true)])));
+ rows.splice(4,rows.length-4,...rows.slice(4).sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1])));dl(`District_Positives_${DI.label.replace(/\W+/g,'_')}.csv`,rows)}
+const instLink=c=>location.origin+location.pathname+'?phc='+c+(c==='PRN'?'':'&n='+encodeURIComponent(DI.inst[c]?.name||c));
+function distManage(){
+ const codes=Object.keys(DI.inst).sort((a,b)=>(DI.inst[a].name||a).localeCompare(DI.inst[b].name||b));
+ showModal(`<h3>🏥 Institutions (${codes.length})</h3><p class="muted">Each institution has its own link. Send it to that Lab Technician – their app opens straight into their own register.</p>
+ <div class="tw"><table><tr><th>Code</th><th>Institution</th><th></th></tr>${codes.map(c=>`<tr><td>${esc(c)}</td><td>${esc(DI.inst[c].name||'')}</td><td style="white-space:nowrap"><button class="btn sec sm" onclick="navigator.clipboard.writeText(instLink('${c}')).then(()=>toast('Link copied'),()=>prompt('Copy link:',instLink('${c}')))">📋</button> <button class="btn sm" style="background:#25d366" onclick="window.open('https://wa.me/?text='+encodeURIComponent('Lab Register – '+DI.inst['${c}'].name+':\\n'+instLink('${c}')),'_blank')">WA</button></td></tr>`).join('')}</table></div>
+ <div class="card" style="background:#f6fafb;margin-top:10px"><h3>+ Add institution</h3><label class="f">Institution name</label><input id="niInst" placeholder="PHC Dummugudem"><label class="f">Short code (2–6 letters, unique)</label><input id="niCode" placeholder="DMG" maxlength="6">
+ <button class="btn full" onclick="addInst()">Add</button></div>
+ <button class="btn sec full" onclick="closeModal()">Close</button>`);
+}
+function addInst(){const n=$('#niInst').value.trim(),c=clean($('#niCode').value);if(!n||c.length<2)return toast('Enter name and code');if(DI.inst[c])return toast('Code '+c+' already used');
+ DI.inst[c]={code:c,name:n};db.ref('institutions/'+c).set(DI.inst[c]);DI.data[c]=norm(null);distManage();distRender();toast(n+' added')}
+
+/* ================== FIREBASE SYNC ================== */
+function setSync(t){$('#sync').textContent=t}
+(function initFB(){
+ if(location.hash.startsWith('#cfg=')){
+  try{const j=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(5)))));if(j.apiKey&&j.databaseURL){localStorage.setItem(LSFB,JSON.stringify(j));setTimeout(()=>toast('✅ This device is now connected to cloud'),500)}}catch(e){toast('Invalid connect link')}
+  history.replaceState(null,'',location.pathname+location.search);
+ }
+ const c=getFB();
+ if(!c){setSync('Local');return}
+ if(typeof firebase==='undefined'){setSync('Cloud blocked');toast('Firebase could not load (ad-blocker?). Working offline.');return}
+ try{
+  if(!firebase.apps.length)firebase.initializeApp(c);
+  db=firebase.database();
+  db.ref('.info/connected').on('value',s=>setSync(s.val()?'☁ Synced':'Offline'));
+  if(DIST){distInit();return}
+  db.ref('institutions/'+PHC).once('value').then(sn=>{if(!sn.val())db.ref('institutions/'+PHC).set({code:PHC,name:D.cfg.phc})});
+  db.ref(ROOT).on('value',snap=>{
+   const v=snap.val();
+   if(!v||!v.tests){db.ref(ROOT).set(D);return} // first time: upload this device's data
+   D=norm(v);persist();migrate();
+   if(page!=='new')render(); else {$('#hSub').textContent=D.cfg.phc}
+  },e=>{setSync('Cloud error');toast('Firebase: '+e.message)});
+ }catch(e){setSync('Cloud error');toast('Firebase: '+e.message)}
+})();
+
+/* ================== PWA (installable app + offline) ================== */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('lab-sw.js').catch(()=>{});
+let instEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;const b=document.getElementById('instBtn');if(b)b.style.display=''});
+function installApp(){if(instEvt){instEvt.prompt();instEvt=null;document.getElementById('instBtn').style.display='none'}}
+
+if(DIST){document.querySelector('nav').style.display='none';$('#p-home').innerHTML='<div class="card">Loading district data…</div>';if(!db)$('#p-home').innerHTML='<div class="card">Cloud connection needed for district dashboard.</div>'}else render();
+</script>
+</body>
+</html>
