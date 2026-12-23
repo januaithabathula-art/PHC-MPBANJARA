@@ -33,7 +33,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
  <div class="card np">
   <div class="row"><div><label class="muted">Date</label><input type="date" id="idate"></div>
    <button class="b s" onclick="openScan()">📷 Scan</button></div>
-  <input id="ipat" placeholder="Patient name / OP No. (optional)" style="margin-bottom:8px">
+  <input id="ipat" placeholder="Patient name / OP No." style="margin-bottom:8px">
+  <div class="row"><input id="iage" type="number" min="0" max="120" inputmode="numeric" placeholder="Age"><select id="isex"><option value="">Sex</option><option>M</option><option>F</option><option>Other</option></select></div>
+  <input id="ivil" list="vlist" placeholder="Village" style="margin-bottom:8px" autocomplete="off"><datalist id="vlist"></datalist>
   <input id="isearch" placeholder="Search drug name / code, or scan with USB scanner + Enter" autocomplete="off">
   <label class="muted" style="display:block;margin:6px 0"><input type="checkbox" id="autoscan" style="width:auto" onchange="setAuto(this.checked)"> Auto-add on scan (each scan adds one strip / pack, no quantity entry)</label>
   <div class="muted" style="margin-top:4px">Tap a drug, enter quantity – it is added to this patient's list. Add 3–4 drugs, then Save all.</div>
@@ -107,6 +109,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid 
  <div class="muted" style="margin-top:6px">Use this to fix the stock count directly (for example after a physical count).</div>
  <div class="row" style="margin-top:10px"><button class="b o" onclick="closeM('sk')">Cancel</button><button class="b g" onclick="saveStock()">Save</button></div>
  <button class="b" style="margin-top:8px;width:100%" onclick="closeM('sk');pickRecv(skId)">➕ Receive new stock instead</button></div></div>
+<div class="modal" id="pe"><div class="box"><h3>Edit patient slip</h3>
+ <input id="pep" placeholder="Patient name / OP No." style="margin-bottom:6px">
+ <div class="row"><input id="pea" type="number" min="0" max="120" inputmode="numeric" placeholder="Age"><select id="pex"><option value="">Sex</option><option>M</option><option>F</option><option>Other</option></select></div>
+ <input id="pev" list="vlist" placeholder="Village" style="margin-bottom:8px" autocomplete="off">
+ <div class="muted">Medicines (change quantity, or ✕ to remove)</div><div id="peitems"></div>
+ <input id="pes" placeholder="➕ Add another drug – search" style="margin-top:8px" autocomplete="off"><div id="peres"></div>
+ <div class="row" style="margin-top:10px"><button class="b o" onclick="closeM('pe')">Cancel</button><button class="b g" onclick="savePatient()">Save changes</button></div></div></div>
 <!-- qty modal -->
 <div class="modal" id="qm"><div class="box"><h3 id="qname"></h3><div class="muted" id="qinfo"></div>
  <div id="qextra"></div>
@@ -148,9 +157,10 @@ function init(){
 }
 function adj(id,q){ // change stock by q
  if(useFB)root.child('stock/'+id).transaction(c=>(c||0)+q);else S.stock[id]=stk(id)+q}
-function addIssues(date,pat,lines){
- const g='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),t=Date.now();
- lines.forEach((l,n)=>{const k='i'+(t+n).toString(36)+Math.random().toString(36).slice(2,4),rec={id:l.id,q:l.q,t:t+n,g:g};if(pat)rec.p=pat;
+function ptRec(pt){const r={};if(pt.p)r.p=pt.p;if(pt.a!==''&&pt.a!=null)r.a=+pt.a;if(pt.x)r.x=pt.x;if(pt.v)r.v=pt.v;return r}
+function addIssues(date,pt,lines,gid,t0){
+ const g=gid||('g'+Date.now().toString(36)+Math.random().toString(36).slice(2,4)),t=t0||Date.now();if(typeof pt==='string')pt={p:pt};
+ lines.forEach((l,n)=>{const k='i'+(Date.now()+n).toString(36)+Math.random().toString(36).slice(2,4),rec=Object.assign({id:l.id,q:l.q,t:t+n+1,g:g},ptRec(pt));
   if(useFB)root.child('issues/'+date+'/'+k).set(rec);else{(S.issues[date]=S.issues[date]||{})[k]=rec}
   adj(l.id,-l.q)});
  if(!useFB)saveLocal()}
@@ -193,18 +203,41 @@ function cartStep(i,d){const c=cart[i],st=packOf(c.id);c.q+=d*st;if(c.q<=0)cart.
 function clearCart(){cart=[];renderCart()}
 function saveCart(){if(!cart.length)return;const over=cart.filter(c=>c.q>stk(c.id));
  if(over.length&&!confirm('Stock is less than the quantity for: '+over.map(c=>D[c.id].name).join(', ')+'. Save anyway?'))return;
- addIssues($('idate').value,$('ipat').value.trim(),cart);cart=[];$('ipat').value='';renderCart();$('isearch').focus()}
+ addIssues($('idate').value,{p:$('ipat').value.trim(),a:$('iage').value,x:$('isex').value,v:$('ivil').value.trim()},cart);cart=[];['ipat','iage','isex','ivil'].forEach(i=>$(i).value='');renderCart();$('isearch').focus()}
 $('isearch').addEventListener('input',e=>$('ires').innerHTML=resList(find(e.target.value),'pickIssue'));
 $('isearch').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value.trim();if((/^[\w\-]{5,}$/.test(v)&&/\d/.test(v)||/^D[\w.\-]+$/.test(v))&&!find(v).length)handleCode(v)}});
 $('rsearch').addEventListener('input',e=>$('rres').innerHTML=resList(find(e.target.value),'pickRecv'));
 $('idate').value=today();$('idate').onchange=renderIssue;
+function ptLine(G){return [G.a!=null&&G.a!==''?G.a+' yrs':'',G.x||'',G.v||''].filter(Boolean).join(' · ')}
 function renderIssue(){const d=$('idate').value,o=S.issues[d]||{};$('ilabel').textContent=d;
- const grp={};Object.keys(o).forEach(k=>{const r=o[k],g=r.g||k;(grp[g]=grp[g]||{p:r.p||'',t:r.t||0,items:[]}).items.push([k,r])});
+ const vs=new Set();Object.values(S.issues).forEach(day=>Object.values(day).forEach(r=>{if(r.v)vs.add(r.v)}));$('vlist').innerHTML=[...vs].sort().map(v=>`<option value="${esc(v)}">`).join('');
+ const grp={};Object.keys(o).forEach(k=>{const r=o[k],g=r.g||k;(grp[g]=grp[g]||{p:r.p||'',a:r.a,x:r.x||'',v:r.v||'',t:r.t||0,items:[]}).items.push([k,r])});
  const gs=Object.keys(grp).sort((a,b)=>grp[b].t-grp[a].t);
- $('ilist').innerHTML=gs.length?gs.map(g=>{const G=grp[g];return `<div style="border:1px solid #dde;border-radius:6px;margin-bottom:8px;padding:6px"><div class="row" style="margin:0 0 4px"><b>${esc(G.p||'Patient')}</b><button class="b o s np" style="padding:3px 8px" onclick="slip('${d}','${g}')">🖨 Slip</button></div>`+G.items.map(([k,r])=>{const x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}</div><div class="q">${r.q} <button class="b r" style="padding:3px 8px" onclick="if(confirm('Delete this entry? Stock will be restored.'))delIssue('${d}','${k}')">✕</button></div></div>`}).join('')+'</div>'}).join(''):'<div class="muted">Nothing issued yet for this date.</div>'}
-function slip(d,g){const o=S.issues[d]||{};const it=Object.keys(o).filter(k=>(o[k].g||k)===g).map(k=>o[k]);if(!it.length)return;
- const w=window.open('','_blank');w.document.write(`<html><body style="font-family:Arial;padding:16px"><h3 style="text-align:center">PHC Parnasala<br>Medicine Issue Slip</h3><p>Date: ${d}<br>Patient: ${esc(it[0].p||'')}</p><table border="1" cellpadding="5" style="border-collapse:collapse;width:100%"><tr><th>#</th><th>Drug</th><th>Qty</th></tr>${it.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(D[r.id]?D[r.id].name:r.id)}</td><td>${r.q}</td></tr>`).join('')}</table></body></html>`);w.document.close();w.print()}
-
+ $('ilist').innerHTML=gs.length?gs.map(g=>{const G=grp[g];return `<div style="border:1px solid #dde;border-radius:6px;margin-bottom:8px;padding:6px"><div class="row" style="margin:0 0 4px"><div><b>${esc(G.p||'Patient')}</b><br><small class="muted">${esc(ptLine(G))}</small></div><span class="s np" style="white-space:nowrap"><button class="b o" style="padding:3px 8px" onclick="editPatient('${d}','${g}')">✎ Edit</button> <button class="b o" style="padding:3px 8px" onclick="slip('${d}','${g}')">🖨 Slip</button></span></div>`+G.items.map(([k,r])=>{const x=D[r.id]||{name:r.id};return `<div class="item" style="cursor:default"><div>${esc(x.name)}</div><div class="q">${r.q}</div></div>`}).join('')+'</div>'}).join(''):'<div class="muted">Nothing issued yet for this date.</div>'}
+function slip(d,g){const o=S.issues[d]||{};const it=Object.keys(o).filter(k=>(o[k].g||k)===g).map(k=>o[k]);if(!it.length)return;const G=it[0];
+ const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print');return}
+ w.document.write(`<html><body style="font-family:Arial;padding:16px"><h3 style="text-align:center">PHC Parnasala<br>Medicine Issue Slip</h3><p>Date: ${d}<br>Patient: ${esc(G.p||'')}<br>Age / Sex: ${G.a!=null&&G.a!==''?esc(G.a):'-'} / ${esc(G.x||'-')}<br>Village: ${esc(G.v||'-')}</p><table border="1" cellpadding="5" style="border-collapse:collapse;width:100%"><tr><th>#</th><th>Drug</th><th>Qty</th></tr>${it.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(D[r.id]?D[r.id].name:r.id)}</td><td>${r.q}</td></tr>`).join('')}</table></body></html>`);w.document.close();w.print()}
+/* ---------- edit saved patient slip ---------- */
+let peD=null,peG=null,peItems=[];
+function editPatient(d,g){const o=S.issues[d]||{},ks=Object.keys(o).filter(k=>(o[k].g||k)===g);if(!ks.length)return;peD=d;peG=g;
+ const G=o[ks[0]];$('pep').value=G.p||'';$('pea').value=G.a!=null?G.a:'';$('pex').value=G.x||'';$('pev').value=G.v||'';
+ peItems=ks.map(k=>({k,id:o[k].id,q:o[k].q,orig:o[k].q,del:false}));$('pes').value='';$('peres').innerHTML='';renderPeItems();$('pe').classList.add('on')}
+function renderPeItems(){$('peitems').innerHTML=peItems.map((r,i)=>`<div class="item" style="cursor:default;${r.del?'opacity:.4':''}"><div>${esc(D[r.id]?D[r.id].name:r.id)}${r.k?'':' <small class="ok">(new)</small>'}</div><div class="q"><input type="number" min="1" value="${r.q}" ${r.del?'disabled':''} style="width:70px;padding:5px" onchange="peItems[${i}].q=Math.floor(+this.value)||peItems[${i}].q"> <button class="b ${r.del?'o':'r'}" style="padding:3px 8px" onclick="peDel(${i})">${r.del?'↺':'✕'}</button></div></div>`).join('')}
+function peDel(i){const r=peItems[i];if(!r.k){peItems.splice(i,1)}else r.del=!r.del;renderPeItems()}
+function pePick(id){const ex=peItems.find(r=>r.id===id&&!r.del);if(ex)ex.q+=packOf(id);else peItems.push({k:null,id,q:packOf(id),orig:0,del:false});$('pes').value='';$('peres').innerHTML='';renderPeItems()}
+function savePatient(){const d=peD,g=peG,pt={p:$('pep').value.trim(),a:$('pea').value,x:$('pex').value,v:$('pev').value.trim()};
+ if(!peItems.some(r=>!r.del)&&!confirm('All medicines removed – this deletes the whole slip and restores stock. Continue?'))return;
+ const meta=ptRec(pt),t0=(Object.values(S.issues[d]||{}).find(r=>(r.g||'')===g)||{}).t||Date.now();
+ peItems.forEach(r=>{
+  if(r.k){const ref='issues/'+d+'/'+r.k;
+   if(r.del){if(useFB)root.child(ref).remove();else delete S.issues[d][r.k];adj(r.id,r.orig)}
+   else{const upd={p:meta.p||null,a:meta.a!=null?meta.a:null,x:meta.x||null,v:meta.v||null,q:r.q};
+    if(useFB)root.child(ref).update(upd);else{const rec=S.issues[d][r.k];['p','a','x','v'].forEach(f=>{if(upd[f]==null)delete rec[f];else rec[f]=upd[f]});rec.q=r.q}
+    if(r.q!==r.orig)adj(r.id,r.orig-r.q)}}});
+ const add=peItems.filter(r=>!r.k&&!r.del).map(r=>({id:r.id,q:r.q}));
+ if(add.length)addIssues(d,pt,add,g,t0);else if(!useFB)saveLocal();
+ closeM('pe')}
+$('pes').addEventListener('input',e=>$('peres').innerHTML=resList(find(e.target.value,8),'pePick'));
 /* ---------- barcode ---------- */
 let pendCode=null;
 const packOf=id=>{const v=(S.pack||{})[id];return v>0?v:(/tablet|capsule/i.test((D[id]||{}).form||'')?10:1)};
@@ -388,7 +421,7 @@ let histRows=[],histHead=[];
 $('hfrom').value=today().slice(0,8)+'01';$('hto').value=today();
 function renderHist(){const t=$('htype').value,q=$('hq').value.trim().toLowerCase(),f=$('hfrom').value,to=$('hto').value,inR=d=>(!f||d>=f)&&(!to||d<=to);
  const nm=id=>D[id]?D[id].name:id;let rows=[];
- if(t==='i'){histHead=['Date','Patient','Drug','Qty'];Object.keys(S.issues).filter(inR).sort().reverse().forEach(d=>Object.values(S.issues[d]).sort((a,b)=>b.t-a.t).forEach(r=>rows.push([d,r.p||'',nm(r.id),r.q])))}
+ if(t==='i'){histHead=['Date','Patient','Age','Sex','Village','Drug','Qty'];Object.keys(S.issues).filter(inR).sort().reverse().forEach(d=>Object.values(S.issues[d]).sort((a,b)=>b.t-a.t).forEach(r=>rows.push([d,r.p||'',r.a!=null?r.a:'',r.x||'',r.v||'',nm(r.id),r.q])))}
  else if(t==='r'){histHead=['Date','Drug','Qty','Batch','Expiry'];Object.values(S.receipts).filter(r=>inR(r.date||'')).sort((a,b)=>b.t-a.t).forEach(r=>rows.push([r.date||'',nm(r.id),r.q,r.batch||'',r.exp||'']))}
  else{histHead=['Date','Drug','Old stock','New stock'];Object.values(S.adjust||{}).filter(r=>inR(r.date)).sort((a,b)=>b.t-a.t).forEach(r=>rows.push([r.date,nm(r.id),r.from,r.to]))}
  if(q)rows=rows.filter(r=>r.join(' ').toLowerCase().includes(q));
