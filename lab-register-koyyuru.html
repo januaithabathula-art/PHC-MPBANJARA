@@ -221,7 +221,7 @@ const PANELS={
   {k:'hb',name:'Haemoglobin',unit:'g/dL',lo:12,hi:17},
   {k:'tlc',name:'Total WBC Count',unit:'cells/cumm',lo:4000,hi:11000},
   {k:'rbc',name:'Total RBC Count',unit:'million/cumm',lo:4.0,hi:6.0},
-  {k:'plt',name:'Platelet Count',unit:'lakhs/cumm',lo:1.5,hi:4.5},
+  {k:'plt',name:'Platelet Count',unit:'cells/cumm',lo:150000,hi:450000},
   {k:'pcv',name:'PCV / Haematocrit',unit:'%',lo:36,hi:50},
   {k:'neu',name:'Neutrophils',unit:'%',lo:40,hi:75,g:'Differential Count'},
   {k:'lym',name:'Lymphocytes',unit:'%',lo:20,hi:40,g:'Differential Count'},
@@ -284,7 +284,8 @@ function defTest(a,i){const t={id:a[0],name:a[1],disease:a[2],item:a[3],type:a[4
 function migrate(){
  const ch=[];
  DEF_ITEMS.forEach((a,i)=>{if(!D.items[a[0]]){D.items[a[0]]={id:a[0],name:a[1],unit:a[2],min:a[3],o:i};ch.push(['items',a[0]])}});
- DEF_TESTS.forEach((a,i)=>{const t=D.tests[a[0]];if(!t||(a[4]==='panel'&&(t.type!=='panel'||!t.params||t.params.length!==PANELS[a[0]].length))){D.tests[a[0]]=defTest(a,i);ch.push(['tests',a[0]])}});
+ DEF_TESTS.forEach((a,i)=>{const t=D.tests[a[0]];if(!t||(a[4]==='panel'&&(t.type!=='panel'||!t.params||JSON.stringify(t.params)!==JSON.stringify(PANELS[a[0]])))){D.tests[a[0]]=defTest(a,i);ch.push(['tests',a[0]])}});
+ Object.values(D.visits).forEach(v=>{let f=false;(v.tests||[]).forEach(x=>{if(x.type==='panel'&&x.params&&PANELS[x.t]){const np=x.params.map(p=>{const d=PANELS[x.t].find(q=>q.k===p.k);if(d&&(d.unit!==p.unit||d.lo!==p.lo||d.hi!==p.hi)){f=true;return d}return p});x.params=np;if(f)x.pos=np.some(p=>pflag(p,x.res&&x.res[p.k]))}});if(f){v.tests=v.tests.slice();ch.push(['visits',v.id])}});
  if(ch.length){persist();if(db)ch.forEach(([c,id])=>db.ref(`${ROOT}/${c}/${id}`).set(D[c][id]))}
 }
 function norm(d){d=d||{};['items','tests','txns','visits'].forEach(k=>d[k]=d[k]||{});d.cfg=Object.assign({phc:PHCN,lt:'',mo:'',prefix:PHC,dist:''},d.cfg||{});return d}
@@ -302,14 +303,19 @@ const items=()=>Object.values(D.items).sort((a,b)=>(a.o??99)-(b.o??99)||a.name.l
 const tests=()=>Object.values(D.tests).sort((a,b)=>(a.o??99)-(b.o??99)||a.name.localeCompare(b.name));
 const visits=()=>Object.values(D.visits).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
 
-function pflag(p,v){if(v===''||v==null)return '';if(p.opts)return v!==p.opts[0]?'A':'';const n=+v;if(p.lo!==''&&p.lo!=null&&n<+p.lo)return 'L';if(p.hi!==''&&p.hi!=null&&n>+p.hi)return 'H';return ''}
+function nv(p,v){let n=+v;if(isNaN(n))return n;
+ if(p.k==='plt'){if(n<=10)n=n*100000;else if(n<1000)n=n*1000}   // 1.5 = lakhs, 54 = thousands, 54000 = cells
+ else if(p.k==='tlc'){if(n<100)n=n*1000}                          // 7.5 = thousands
+ return Math.round(n*100)/100}
+function dval(p,v){if(v===''||v==null)return '';if(p.k==='plt'||p.k==='tlc'){const n=nv(p,v);return isNaN(n)?String(v):n.toLocaleString('en-IN')}return String(v)}
+function pflag(p,v){if(v===''||v==null)return '';if(p.opts)return v!==p.opts[0]?'A':'';const n=nv(p,v);if(p.lo!==''&&p.lo!=null&&n<+p.lo)return 'L';if(p.hi!==''&&p.hi!=null&&n>+p.hi)return 'H';return ''}
 const FL={L:' ↓',H:' ↑',A:''};
 function resText(x,full){
  if(x.type!=='panel'||typeof x.res!=='object')return String(x.res??'');
  const ps=(x.params||[]).filter(p=>x.res[p.k]!==''&&x.res[p.k]!=null);
  const show=full?ps:ps.filter(p=>pflag(p,x.res[p.k]));
  if(!show.length)return full?'':'Normal';
- return show.map(p=>`${p.name} ${x.res[p.k]}${p.unit&&!p.opts?' '+p.unit:''}${FL[pflag(p,x.res[p.k])]||''}`).join('; ');
+ return show.map(p=>`${p.name} ${dval(p,x.res[p.k])}${p.unit&&!p.opts?' '+p.unit:''}${FL[pflag(p,x.res[p.k])]||''}`).join('; ');
 }
 function isPos(t,v){
  if(v===''||v==null)return false;
@@ -414,7 +420,7 @@ function nextLab(date){
 function resCtl(t,v){
  if(t.type==='panel'){v=v&&typeof v==='object'?v:{};let g0='';
   return `<div class="pgrid">${(t.params||[]).map(p=>{const gh=p.g&&p.g!==g0?`<div class="pg">${esc(p.g)}</div>`:'';g0=p.g||g0;
-   return gh+`<label class="pp"><span>${esc(p.name)}${p.unit?' <i>('+esc(p.unit)+')</i>':''}</span>${p.opts?`<select data-k="${p.k}">${['',...p.opts].map(o=>`<option ${o===v[p.k]?'selected':''} value="${esc(o)}">${o||'–'}</option>`).join('')}</select>`:`<input data-k="${p.k}" type="number" step="any" inputmode="decimal" value="${esc(v[p.k]??'')}" placeholder="${p.lo}–${p.hi}">`}</label>`}).join('')}</div>`;}
+   return gh+`<label class="pp"><span>${esc(p.name)}${p.unit?' <i>('+esc(p.unit)+')</i>':''}</span>${p.opts?`<select data-k="${p.k}">${['',...p.opts].map(o=>`<option ${o===v[p.k]?'selected':''} value="${esc(o)}">${o||'–'}</option>`).join('')}</select>`:`<input data-k="${p.k}" type="number" step="any" inputmode="decimal" value="${esc(v[p.k]??'')}" placeholder="${p.k==='plt'?'e.g. 54000 or 1.5 lakh':p.lo+'–'+p.hi}">`}</label>`}).join('')}</div>`;}
  if(t.type==='val')return `<input type="number" step="any" inputmode="decimal" placeholder="Value ${esc(t.unit)}" value="${esc(v??'')}">`;
  return `<select>${['',...OPTS[t.type]].map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${x||'– select result –'}</option>`).join('')}</select>`;
 }
@@ -476,7 +482,7 @@ function slipHTML(v){
  <tr><td><b>Village:</b> ${esc(v.vill||'-')}</td><td><b>Referred by:</b> ${esc(v.ref||'-')}</td></tr>
  ${v.mob||v.note?`<tr><td><b>Mobile:</b> ${esc(v.mob||'-')}</td><td><b>Remarks:</b> ${esc(v.note||'-')}</td></tr>`:''}</table>
  <table><tr><th>#</th><th>Test</th><th>Result</th><th>Unit</th><th>Ref. range</th></tr>
- ${(v.tests||[]).map((x,i)=>x.type==='panel'?`<tr><td>${i+1}</td><td colspan="4"><b>${esc(x.name)}</b></td></tr>`+(x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').map(p=>{const f=pflag(p,x.res[p.k]);return `<tr><td></td><td style="padding-left:16px">${esc(p.name)}</td><td class="${f?'pos':''}">${esc(x.res[p.k])}${f==='L'?' (L)':f==='H'?' (H)':''}</td><td>${esc(p.unit||'')}</td><td>${p.opts?esc(p.opts[0]):esc(p.lo+' – '+p.hi)}</td></tr>`}).join(''):`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td class="${x.pos?'pos':''}">${esc(x.res)}${x.pos&&x.type==='val'?' *':''}</td><td>${esc(x.unit)}</td><td>${refRange(x)}</td></tr>`).join('')}</table>
+ ${(v.tests||[]).map((x,i)=>x.type==='panel'?`<tr><td>${i+1}</td><td colspan="4"><b>${esc(x.name)}</b></td></tr>`+(x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').map(p=>{const f=pflag(p,x.res[p.k]);return `<tr><td></td><td style="padding-left:16px">${esc(p.name)}</td><td class="${f?'pos':''}">${esc(dval(p,x.res[p.k]))}${f==='L'?' (L)':f==='H'?' (H)':''}</td><td>${esc(p.unit||'')}</td><td>${p.opts?esc(p.opts[0]):esc(p.lo+' – '+p.hi)}</td></tr>`}).join(''):`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td class="${x.pos?'pos':''}">${esc(x.res)}${x.pos&&x.type==='val'?' *':''}</td><td>${esc(x.unit)}</td><td>${refRange(x)}</td></tr>`).join('')}</table>
  <div style="display:flex;justify-content:space-between;margin-top:40px"><div>Lab Technician<br><b>${esc(D.cfg.lt||'')}</b></div><div style="text-align:right">Medical Officer<br><b>${esc(D.cfg.mo||'')}</b></div></div></div>`;
 }
 function openSlip(id){
@@ -497,7 +503,7 @@ function receiptHTML(v){
  (v.tests||[]).forEach(x=>{
   if(x.type==='panel'&&typeof x.res==='object'){t+=`<tr><td colspan="2"><b>${esc(x.name)}</b></td></tr>`;
    (x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);
-    t+=row(' '+p.name+(p.opts?'':` (${p.lo}-${p.hi})`),x.res[p.k]+(p.unit&&!p.opts?' '+p.unit:'')+(f==='L'?' L':f==='H'?' H':''),f)})}
+    t+=row(' '+p.name+(p.opts?'':` (${p.lo}-${p.hi})`),dval(p,x.res[p.k])+(p.unit&&!p.opts?' '+p.unit:'')+(f==='L'?' L':f==='H'?' H':''),f)})}
   else t+=row(x.name,x.res+(x.unit?' '+x.unit:'')+(x.pos&&x.type==='val'?' *':''),x.pos);
  });
  return `<div class="rcp"><div class="c"><b>${esc(D.cfg.phc)}</b>${D.cfg.dist?'<br>'+esc(D.cfg.dist):''}<br><b>LAB REPORT</b></div><hr>
@@ -516,7 +522,7 @@ function reportText(v){
   `Lab No: ${v.labno}`,`Date: ${fmt(v.date)}`,`Name: ${v.name}`,`Age/Sex: ${v.age||'-'} / ${v.sex}`,`Village: ${v.vill||'-'}`,``,`*Results:*`];
  (v.tests||[]).forEach(x=>{
   if(x.type==='panel'&&typeof x.res==='object'){L.push(`• *${x.name}*`);(x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);
-   L.push(`   ${p.name}: ${x.res[p.k]}${p.unit?' '+p.unit:''}${f==='L'?' (Low)':f==='H'?' (High)':''}${p.opts?'':` [${p.lo}–${p.hi}]`}`)})}
+   L.push(`   ${p.name}: ${dval(p,x.res[p.k])}${p.unit?' '+p.unit:''}${f==='L'?' (Low)':f==='H'?' (High)':''}${p.opts?'':` [${p.lo}–${p.hi}]`}`)})}
   else{const rr=x.type==='val'?refRange(x):'';L.push(`• ${x.name}: ${x.res}${x.unit?' '+x.unit:''}${x.pos&&x.type==='val'?' (Abnormal)':''}${rr?' ['+rr+']':''}`)}
  });
  L.push(``,`Lab Technician: ${D.cfg.lt||''}`,`Please show this report to the Medical Officer.`);
@@ -536,7 +542,7 @@ function reportCanvas(v){
  const W=900,P=40,RH=36,rows=[];
  (v.tests||[]).forEach((x,i)=>{
   if(x.type==='panel'&&typeof x.res==='object'){rows.push({n:(i+1)+'',t:x.name,head:1});
-   (x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);rows.push({t:'   '+p.name,r:x.res[p.k]+(f==='L'?' (L)':f==='H'?' (H)':''),u:p.unit||'',ref:p.opts?p.opts[0]:p.lo+' – '+p.hi,bad:!!f})})}
+   (x.params||[]).filter(p=>x.res[p.k]!=null&&x.res[p.k]!=='').forEach(p=>{const f=pflag(p,x.res[p.k]);rows.push({t:'   '+p.name,r:dval(p,x.res[p.k])+(f==='L'?' (L)':f==='H'?' (H)':''),u:p.unit||'',ref:p.opts?p.opts[0]:p.lo+' – '+p.hi,bad:!!f})})}
   else rows.push({n:(i+1)+'',t:x.name,r:String(x.res)+(x.pos&&x.type==='val'?' *':''),u:x.unit||'',ref:x.type==='val'?refRange(x):'',bad:x.pos});
  });
  const H=420+rows.length*RH+125+(v.mob||v.note?0:-32);
